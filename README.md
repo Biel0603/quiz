@@ -28,7 +28,7 @@ Duas abas de ajuste ficam **ocultas**:
 
 | Aba oculta | Conteúdo |
 |---|---|
-| **Especialidades** | Lista do campo "Especialidade" (coluna "Ativa" = SIM/NÃO) |
+| **Especialidades** | Lista do campo "Especialidade": Proctologista, Gastroenterologia, Otorrinolaringologista, Nutricionista, Mastologista, Ultrassonografia e Anestesista. Para incluir outra, acrescente uma linha; para tirar, escreva NÃO na coluna "Ativa" |
 | **Configurações** | Nome da clínica, logomarca, motivos, rodapé e **senha do dashboard** |
 
 Para abrir: **🩺 Gastrus > Abrir configurações**, ou clique no ícone **☰** (todas as páginas), no canto inferior esquerdo da planilha.
@@ -104,7 +104,6 @@ O menu **🩺 Gastrus > Links e senha do dashboard** mostra o link do formulári
 | `SUBTITULO` | Texto abaixo do nome |
 | `LOGO_URL` | A logomarca da Gastrus já vem embutida; deixe vazio. Para trocar, informe um link público. No Google Drive: compartilhe como "Qualquer pessoa com o link" e use `https://drive.google.com/thumbnail?id=ID_DO_ARQUIVO&sz=w400` |
 | `SENHA_DASHBOARD` | Senha do dashboard no site (criada automaticamente). Vazio = dashboard desligado |
-| `MOTIVOS` | Opções do motivo, separadas por `;`. Já vêm as do modelo oficial; mantenha `Outro` para o campo de texto aparecer |
 | `ANTECEDENCIA_MINIMA_DIAS` | 0 = permite a partir de hoje |
 | `PERIODO_MAXIMO_DIAS` | Máximo de dias numa única resposta |
 | `TELEFONE_CONTATO_SETOR` / `MENSAGEM_RODAPE` | Texto do rodapé do formulário |
@@ -118,7 +117,7 @@ As mudanças valem na próxima vez que o formulário for aberto, sem republicar.
    - **Nome do médico** e **especialidade**;
    - **consulta, exame ou consulta e exame**;
    - **data de início** e **data de término**. "Dia inteiro" já vem marcado; desmarcando, aparecem os horários;
-   - **motivo do desbloqueio**: Férias / Recesso · Congresso / Curso / Evento Científico · Compromisso Pessoal / Saúde · Reunião Clínica / Administrativa · Outro. Em "Outro", aparece um campo para escrever qual.
+   - **motivo do desbloqueio**: campo de texto livre, onde o médico escreve o motivo com as próprias palavras.
 
    Erros aparecem na hora, em vermelho. A **data da solicitação** é preenchida automaticamente.
 3. Clica em **Enviar** e vê **"Resposta enviada com sucesso!"**, com um botão para enviar outra.
@@ -163,4 +162,4 @@ A coluna nova é criada sozinha na aba *Respostas*. Tipos aceitos: `text`, `emai
 node tests/test-server.js
 ```
 
-Executa o `Code.gs` real com os serviços do Google simulados e confere 49 cenários: validação, gravação na planilha, duplicidade, dashboard e segurança.
+Executa o `Code.gs` real com os serviços do Google simulados e confere 50 cenários: validação, gravação na planilha, duplicidade, dashboard e segurança.

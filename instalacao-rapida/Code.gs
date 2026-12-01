@@ -26,7 +26,7 @@
 
 const APP = Object.freeze({
   VERSION: '2.0.0',
-  STRUCTURE_VERSION: '5',
+  STRUCTURE_VERSION: '6',
   DEFAULT_TIMEZONE: 'America/Sao_Paulo',
   LOCK_TIMEOUT_MS: 25000,
   SUBMIT_LIMIT_PER_HOUR: 10,   // respostas por médico, por hora
@@ -99,12 +99,9 @@ const FORM_FIELDS = [
   { id: 'horaFinal', label: 'Horário final', column: 'Horário Final', section: 'periodo', type: 'time',
     required: true, hideWhen: { field: 'diaInteiro', equals: true }, width: 'half' },
 
-  { id: 'motivo', label: 'Selecione o motivo', column: 'Motivo', section: 'motivo', type: 'radio',
-    required: true, optionsSource: 'motivos', width: 'full' },
-
-  { id: 'outroMotivo', label: 'Qual o motivo?', column: 'Outro Motivo', section: 'motivo', type: 'text',
-    required: true, showWhen: { field: 'motivo', equals: 'Outro' }, maxLength: 200, width: 'full',
-    placeholder: 'Descreva brevemente o motivo' }
+  { id: 'motivo', label: 'Escreva o motivo', column: 'Motivo', section: 'motivo', type: 'textarea',
+    required: true, minLength: 3, maxLength: 300, width: 'full',
+    placeholder: 'Ex.: férias, congresso médico, compromisso pessoal, reunião...' }
 ];
 
 /** Papel de cada campo nas regras (datas, duplicidade, dashboard). */
@@ -112,7 +109,7 @@ const FIELD_ROLES = Object.freeze({
   name: 'nome', specialty: 'especialidade', type: 'tipoAtendimento',
   startDate: 'dataInicial', endDate: 'dataFinal', fullDay: 'diaInteiro',
   startTime: 'horaInicial', endTime: 'horaFinal',
-  reason: 'motivo', otherReason: 'outroMotivo'
+  reason: 'motivo'
 });
 
 /** Colunas de controle da aba "Respostas". */
@@ -126,7 +123,14 @@ const HIDDEN_COLUMNS = [COL.SUBMISSION_ID, COL.DEDUP_KEY];
 const SPECIALTY_HEADERS = ['Especialidade', 'Ativa (SIM/NÃO)'];
 const SETTINGS_HEADERS = ['Chave', 'Valor', 'Descrição'];
 
+/** Especialidades da Clínica Gastrus (editáveis depois na aba oculta "Especialidades"). */
 const DEFAULT_SPECIALTIES = [
+  'Proctologista', 'Gastroenterologia', 'Otorrinolaringologista', 'Nutricionista',
+  'Mastologista', 'Ultrassonografia', 'Anestesista'
+];
+
+/** Lista padrão de versões anteriores: se a planilha ainda estiver com ela, é trocada pela atual. */
+const OLD_DEFAULT_SPECIALTIES = [
   'Anestesiologia', 'Cardiologia', 'Cirurgia Geral', 'Clínica Médica', 'Coloproctologia', 'Dermatologia',
   'Endocrinologia', 'Endoscopia Digestiva', 'Gastroenterologia', 'Geriatria', 'Ginecologia e Obstetrícia',
   'Hepatologia', 'Infectologia', 'Nefrologia', 'Neurologia', 'Nutrologia', 'Oftalmologia', 'Oncologia',
@@ -146,8 +150,6 @@ const DEFAULT_SETTINGS = [
   { key: 'SUBTITULO', value: 'Medicina Diagnóstica', description: 'Texto exibido abaixo do nome da clínica.' },
   { key: 'LOGO_URL', value: '',
     description: '(Opcional) Deixe vazio para usar a logomarca da Gastrus já embutida. Para trocar, informe a URL pública de outra imagem. Imagem no Google Drive: compartilhe como "Qualquer pessoa com o link" e use https://drive.google.com/thumbnail?id=ID_DO_ARQUIVO&sz=w400' },
-  { key: 'MOTIVOS', value: 'Férias / Recesso;Congresso / Curso / Evento Científico;Compromisso Pessoal / Saúde;Reunião Clínica / Administrativa;Outro',
-    description: 'Opções do campo "Motivo", separadas por ponto e vírgula. Mantenha "Outro" para exigir detalhamento.' },
   { key: 'ANTECEDENCIA_MINIMA_DIAS', value: '0', description: 'Dias mínimos de antecedência para a data inicial (0 = a partir de hoje).' },
   { key: 'PERIODO_MAXIMO_DIAS', value: '180', description: 'Quantidade máxima de dias em uma única resposta.' },
   { key: 'TELEFONE_CONTATO_SETOR', value: '', description: '(Opcional) Telefone exibido no rodapé para dúvidas.' },
@@ -277,12 +279,19 @@ function buildStructure_(ss) {
   // Respostas (aviso antes de editar manualmente; colunas técnicas ocultas)
   const resp = ensureSheetWithHeaders_(ss, SHEETS.RESPONSES, responseHeaders_());
   const map = headerMap_(resp).map;
-  HIDDEN_COLUMNS.forEach(function (h) { if (map[h] !== undefined) resp.hideColumns(map[h] + 1); });
+  // Colunas técnicas e colunas de versões anteriores ("Outro Motivo") ficam ocultas.
+  HIDDEN_COLUMNS.concat(['Outro Motivo']).forEach(function (h) { if (map[h] !== undefined) resp.hideColumns(map[h] + 1); });
   protectSheet_(resp, true);
 
   // Especialidades
   const spec = ensureSheetWithHeaders_(ss, SHEETS.SPECIALTIES, SPECIALTY_HEADERS);
-  if (spec.getLastRow() < 2) {
+  const currentSpecs = spec.getLastRow() > 1
+    ? spec.getRange(2, 1, spec.getLastRow() - 1, 1).getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(String)
+    : [];
+  const isOldDefault = currentSpecs.length === OLD_DEFAULT_SPECIALTIES.length &&
+    currentSpecs.slice().sort().join('|') === OLD_DEFAULT_SPECIALTIES.slice().sort().join('|');
+  if (!currentSpecs.length || isOldDefault) {
+    if (spec.getLastRow() > 1) spec.getRange(2, 1, spec.getLastRow() - 1, 2).clearContent();
     spec.getRange(2, 1, DEFAULT_SPECIALTIES.length, 2)
       .setValues(DEFAULT_SPECIALTIES.map(function (s) { return [s, 'SIM']; }));
   }
@@ -781,7 +790,7 @@ function computeDashboard_(responses) {
   const R = FIELD_ROLES;
   const today = todayISO_();
   const in30 = addDaysISO_(today, 30);
-  const spec = {}, reason = {}, type = {}, doctors = {}, months = {};
+  const spec = {}, reason = {}, reasonLabel = {}, type = {}, doctors = {}, months = {};
   const inc = function (map, key) { map[key] = (map[key] || 0) + 1; };
 
   const ym = today.split('-').map(Number);
@@ -797,7 +806,10 @@ function computeDashboard_(responses) {
   responses.forEach(function (r) {
     const v = r.values;
     inc(spec, v[R.specialty] || 'Não informada');
-    inc(reason, v[R.reason] || 'Não informado');
+    const rText = String(v[R.reason] || 'Não informado').replace(/\s+/g, ' ').trim();
+    const rKey = normalizeKey_(rText) || rText;
+    if (!reasonLabel[rKey]) reasonLabel[rKey] = rText.charAt(0).toUpperCase() + rText.slice(1);
+    inc(reason, reasonLabel[rKey]);
     if (v[R.type]) inc(type, v[R.type]);
     const mk = brToISO_(String(r.submittedAt).slice(0, 10)).slice(0, 7);
     if (Object.prototype.hasOwnProperty.call(months, mk)) months[mk]++;
@@ -812,7 +824,7 @@ function computeDashboard_(responses) {
         start: s, name: v[R.name] || '', specialty: v[R.specialty] || '',
         period: s === e ? isoToBR_(s) : isoToBR_(s) + ' a ' + isoToBR_(e),
         hours: v[R.fullDay] === 'Sim' ? 'Dia inteiro' : (v[R.startTime] ? v[R.startTime] + '–' + v[R.endTime] : ''),
-        type: v[R.type] || '', reason: v[R.reason] === 'Outro' && v[R.otherReason] ? 'Outro: ' + v[R.otherReason] : (v[R.reason] || '')
+        type: v[R.type] || '', reason: String(v[R.reason] || '').replace(/\s+/g, ' ').trim()
       });
     }
     const key = normalizeKey_(v[R.name]);

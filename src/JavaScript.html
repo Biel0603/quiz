@@ -432,7 +432,7 @@
         self.updateDateLimits();
         if (!f) return;
         if (['select', 'radio', 'date', 'time', 'checkbox'].indexOf(f.type) !== -1) self.validateOne(f.id);
-        [R.startDate, R.endDate, R.startTime, R.endTime, R.otherReason].forEach(function (id) {
+        [R.startDate, R.endDate, R.startTime, R.endTime].forEach(function (id) {
           var w = self.form.querySelector('[data-field="' + id + '"]');
           if (id !== f.id && w && w.classList.contains('has-error')) self.validateOne(id);
         });

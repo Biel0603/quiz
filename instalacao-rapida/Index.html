@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=block">
+  <style>
+/* =============================================================================
+   CSS.html — Estilos do formulário
+   Paleta: azul, branco e cinza. Ajuste as variáveis abaixo para a identidade
+   visual da clínica.
+   ============================================================================= */
+:root {
+  --primary: #1565c0;
+  --primary-700: #0d47a1;
+  --primary-900: #0a2f6b;
+  --primary-100: #e3eefb;
+  --primary-50: #f2f7fd;
+  --accent: #42a5f5;
+
+  --gray-0: #ffffff;
+  --gray-25: #fbfcfe;
+  --gray-50: #f5f7fb;
+  --gray-100: #eef2f7;
+  --gray-200: #e2e8f0;
+  --gray-300: #cbd5e1;
+  --gray-400: #94a3b8;
+  --gray-500: #64748b;
+  --gray-600: #475569;
+  --gray-700: #334155;
+  --gray-900: #0f172a;
+
+  --success: #15803d; --success-bg: #dcfce7;
+  --warning: #b45309; --warning-bg: #fef3c7;
+  --danger:  #b91c1c; --danger-bg:  #fee2e2;
+  --info:    #0d47a1; --info-bg:    #e3eefb;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, .06);
+  --shadow: 0 4px 16px rgba(15, 23, 42, .07), 0 1px 3px rgba(15, 23, 42, .05);
+  --shadow-lg: 0 20px 50px rgba(15, 23, 42, .18);
+  --focus: 0 0 0 3px rgba(66, 165, 245, .35);
+  --font: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--gray-900);
+  background: var(--gray-50);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+[hidden] { display: none !important; }
+a { color: var(--primary); }
+button, input, select, textarea { font: inherit; color: inherit; }
+h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
+p { margin: 0; }
+
+/* Ícones (Google Material Symbols) */
+.icon {
+  font-family: 'Material Symbols Rounded';
+  font-weight: normal; font-style: normal;
+  font-size: 20px; line-height: 1;
+  display: inline-block; vertical-align: middle;
+  letter-spacing: normal; text-transform: none; white-space: nowrap; word-wrap: normal;
+  direction: ltr; -webkit-font-smoothing: antialiased;
+  font-variation-settings: 'FILL' 0, 'wght' 450, 'GRAD' 0, 'opsz' 24;
+  user-select: none; flex-shrink: 0;
+}
+.icon.fill { font-variation-settings: 'FILL' 1, 'wght' 450, 'GRAD' 0, 'opsz' 24; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+
+/* ---------------------------------------------------------------- Cabeçalho */
+.app-header {
+  background: linear-gradient(135deg, var(--primary-900) 0%, var(--primary-700) 55%, var(--primary) 100%);
+  color: #fff;
+  padding: 18px 16px 74px;
+}
+.header-inner { max-width: 1040px; margin: 0 auto; display: flex; align-items: center; gap: 14px; }
+.brand { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; }
+.brand-logo {
+  width: 54px; height: 54px; border-radius: 14px; background: rgba(255,255,255,.95);
+  display: grid; place-items: center; overflow: hidden; flex-shrink: 0; box-shadow: var(--shadow-sm);
+}
+.brand-logo img { max-width: 100%; max-height: 100%; object-fit: contain; padding: 6px; }
+.brand-logo .icon { color: var(--primary); font-size: 30px; }
+.brand-text { min-width: 0; }
+.brand-name { font-size: 19px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-sub { font-size: 13px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.header-actions { display: flex; align-items: center; gap: 8px; }
+
+/* ---------------------------------------------------------------- Layout */
+.container { width: 100%; max-width: 1040px; margin: -56px auto 0; padding: 0 16px 40px; flex: 1; }
+.card {
+  background: var(--gray-0);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  padding: 22px;
+  margin-bottom: 16px;
+}
+.card-header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+.card-icon {
+  width: 40px; height: 40px; border-radius: 12px; background: var(--primary-100); color: var(--primary-700);
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.card-title { font-size: 17px; font-weight: 700; color: var(--gray-900); }
+.card-desc { font-size: 13px; color: var(--gray-500); margin-top: 2px; }
+
+.intro { display: flex; gap: 16px; align-items: flex-start; }
+.intro h1 { font-size: 22px; font-weight: 750; letter-spacing: -.02em; color: var(--primary-900); }
+.intro p { color: var(--gray-600); margin-top: 6px; font-size: 14px; }
+.intro .card-icon { width: 48px; height: 48px; }
+.intro .card-icon .icon { font-size: 26px; }
+
+.notice {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 12px 14px; border-radius: var(--radius); font-size: 13px; line-height: 1.5;
+  background: var(--info-bg); color: var(--primary-900); border: 1px solid #c4dbf6;
+}
+.notice .icon { font-size: 20px; margin-top: 1px; }
+.notice.warning { background: #fff8eb; color: #7c2d12; border-color: #fcd9a5; }
+.notice.success { background: #ecfdf3; color: #14532d; border-color: #bbf7d0; }
+.notice.danger { background: #fef2f2; color: #7f1d1d; border-color: #fecaca; }
+
+/* ---------------------------------------------------------------- Formulário */
+.grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 640px) {
+  .grid { grid-template-columns: 1fr 1fr; gap: 16px 18px; }
+  .field-full { grid-column: 1 / -1; }
+}
+.field { display: flex; flex-direction: column; min-width: 0; }
+.field > label, .field-label {
+  font-size: 13.5px; font-weight: 600; color: var(--gray-700); margin-bottom: 6px;
+  display: flex; align-items: center; gap: 4px;
+}
+.req-mark { color: var(--danger); font-weight: 700; display: none; }
+.field.is-required .req-mark { display: inline; }
+.help { font-size: 12.5px; color: var(--gray-500); margin-top: 6px; }
+.field-error { font-size: 12.5px; color: var(--danger); margin-top: 6px; display: none; align-items: center; gap: 4px; }
+.field-error .icon { font-size: 16px; }
+.field.has-error .field-error { display: flex; }
+
+.input, .select, .textarea {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1.5px solid var(--gray-300);
+  border-radius: 10px;
+  background: var(--gray-0);
+  font-size: 15px;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+  min-height: 46px;
+  -webkit-appearance: none; appearance: none;
+}
+.select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; padding-right: 40px;
+}
+.textarea { min-height: 110px; resize: vertical; line-height: 1.5; }
+.input:hover, .select:hover, .textarea:hover { border-color: var(--gray-400); }
+.input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus); }
+.field.has-error .input, .field.has-error .select, .field.has-error .textarea { border-color: var(--danger); background: #fffafa; }
+.input[readonly] { background: var(--gray-50); color: var(--gray-600); }
+.char-count { font-size: 12px; color: var(--gray-400); text-align: right; margin-top: 4px; }
+
+/* Opções em formato de "cartões" (radio) */
+.choice-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.choice { position: relative; }
+.choice input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.choice > span {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px 14px; border: 1.5px solid var(--gray-300); border-radius: 12px;
+  font-weight: 600; color: var(--gray-700); background: var(--gray-0); min-height: 50px;
+  transition: all .15s;
+}
+.choice > span .icon { color: var(--gray-500); }
+.choice input:hover + span { border-color: var(--gray-400); }
+.choice input:focus-visible + span { box-shadow: var(--focus); }
+.choice input:checked + span { border-color: var(--primary); background: var(--primary-50); color: var(--primary-700); }
+.choice input:checked + span .icon { color: var(--primary); }
+.field.has-error .choice > span { border-color: #f3b4b4; }
+
+/* Interruptor (checkbox) */
+.switch { display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 12px 14px; border: 1.5px solid var(--gray-200); border-radius: 12px; background: var(--gray-25); }
+.switch:hover { border-color: var(--gray-300); }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch .track { width: 44px; height: 26px; border-radius: 99px; background: var(--gray-300); position: relative; flex-shrink: 0; transition: background .2s; }
+.switch .track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+.switch input:checked + .track { background: var(--primary); }
+.switch input:checked + .track::after { transform: translateX(18px); }
+.switch input:focus-visible + .track { box-shadow: var(--focus); }
+.switch .switch-text { font-weight: 600; color: var(--gray-700); font-size: 14px; }
+.switch .switch-text small { display: block; font-weight: 400; color: var(--gray-500); font-size: 12.5px; }
+
+.checkbox-line { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: var(--gray-600); cursor: pointer; }
+.checkbox-line input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--primary); flex-shrink: 0; }
+
+.hp-field { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; overflow: hidden; }
+
+/* Área de envio */
+.submit-card { position: relative; }
+.timestamp {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px;
+  background: var(--gray-50); border: 1px dashed var(--gray-300); color: var(--gray-600); font-size: 13.5px;
+}
+.timestamp strong { color: var(--gray-900); font-variant-numeric: tabular-nums; }
+.submit-actions { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 18px; }
+
+/* ---------------------------------------------------------------- Botões */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 16px; min-height: 44px; border-radius: 10px; border: 1.5px solid transparent;
+  font-weight: 600; font-size: 14.5px; cursor: pointer; text-decoration: none; white-space: nowrap;
+  transition: background .15s, border-color .15s, box-shadow .15s, transform .05s, color .15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: none; box-shadow: var(--focus); }
+.btn:disabled, .btn.is-disabled { opacity: .55; cursor: not-allowed; pointer-events: none; }
+.btn-lg { min-height: 54px; font-size: 15.5px; padding: 12px 20px; border-radius: 12px; }
+.btn-sm { min-height: 36px; padding: 6px 12px; font-size: 13.5px; border-radius: 8px; }
+.btn-block { width: 100%; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-700); }
+.btn-secondary { background: var(--gray-0); color: var(--primary-700); border-color: var(--primary); }
+.btn-secondary:hover { background: var(--primary-50); }
+.btn-ghost { background: transparent; color: var(--gray-700); border-color: var(--gray-300); }
+.btn-ghost:hover { background: var(--gray-100); }
+.btn-icon { width: 40px; min-height: 40px; padding: 0; }
+.btn-link { background: none; border: 0; color: var(--primary); padding: 0; min-height: 0; font-weight: 600; }
+.btn-link:hover { text-decoration: underline; }
+.btn .btn-label-sm { display: none; }
+
+/* ---------------------------------------------------------------- Confirmação */
+.success-hero { text-align: center; padding: 30px 22px; }
+.success-icon {
+  width: 72px; height: 72px; border-radius: 50%; background: var(--success-bg); color: var(--success);
+  display: grid; place-items: center; margin: 0 auto 14px;
+}
+.success-icon .icon { font-size: 40px; }
+.success-hero h2 { font-size: 22px; color: var(--gray-900); }
+.success-hero p { color: var(--gray-600); margin-top: 6px; }
+.result-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+
+/* ---------------------------------------------------------------- Rodapé */
+.app-footer { text-align: center; color: var(--gray-500); font-size: 12.5px; padding: 18px 16px 28px; }
+.app-footer .icon { font-size: 16px; }
+
+/* ---------------------------------------------------------------- Carregando */
+.loader {
+  position: fixed; inset: 0; z-index: 2000; background: rgba(15, 23, 42, .45);
+  display: grid; place-items: center; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+}
+.loader-box { background: #fff; border-radius: 16px; padding: 24px 28px; display: flex; flex-direction: column; align-items: center; gap: 14px; box-shadow: var(--shadow-lg); max-width: 300px; text-align: center; }
+.spinner { width: 42px; height: 42px; border-radius: 50%; border: 4px solid var(--primary-100); border-top-color: var(--primary); animation: spin .8s linear infinite; }
+.spinner-sm { width: 18px; height: 18px; border-width: 2.5px; }
+.loader-text { font-weight: 600; color: var(--gray-700); font-size: 14px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------------------------------------------------------------- Notificações (toasts) */
+.toasts { position: fixed; z-index: 3000; top: 16px; right: 16px; left: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.toast {
+  pointer-events: auto; display: flex; gap: 10px; align-items: flex-start; width: 100%; max-width: 420px;
+  background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow-lg);
+  border-left: 5px solid var(--primary); font-size: 14px; animation: toastIn .25s ease-out;
+}
+.toast .icon { font-size: 22px; }
+.toast-body { flex: 1; min-width: 0; }
+.toast-title { font-weight: 700; }
+.toast-msg { color: var(--gray-600); font-size: 13.5px; word-break: break-word; }
+.toast-close { background: none; border: 0; cursor: pointer; color: var(--gray-400); padding: 0; }
+.toast.success { border-color: var(--success); } .toast.success > .icon { color: var(--success); }
+.toast.error { border-color: var(--danger); } .toast.error > .icon { color: var(--danger); }
+.toast.warning { border-color: #f59e0b; } .toast.warning > .icon { color: #d97706; }
+.toast.info > .icon { color: var(--primary); }
+.toast.hide { animation: toastOut .2s ease-in forwards; }
+@keyframes toastIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes toastOut { to { opacity: 0; transform: translateY(-8px); } }
+
+.mt-1 { margin-top: 6px; } .mt-2 { margin-top: 12px; } .mt-3 { margin-top: 18px; }
+@media (max-width: 520px) {
+  .brand-name { font-size: 16px; }
+  .brand-logo { width: 46px; height: 46px; }
+  .card { padding: 18px 16px; }
+  .intro h1 { font-size: 19px; }
+}
+
+/* ---------------------------------------------------------------- Impressão */
+@media print {
+  body { background: #fff; font-size: 11pt; }
+  .toasts, .loader, .app-footer, .submit-actions { display: none !important; }
+  .app-header { background: #fff !important; color: #000; padding: 0 0 12px; border-bottom: 2px solid #0d47a1; }
+  .container { margin: 12px 0 0; padding: 0; max-width: none; }
+  .card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
+}
+</style>
+</head>
+<body class="form-body">
+
+  <!-- Cabeçalho com espaço para a logomarca -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo" id="brand-logo" aria-hidden="true"><span class="icon">local_hospital</span></div>
+        <div class="brand-text">
+          <div class="brand-name" id="brand-name"><?= clinicName ?></div>
+          <div class="brand-sub" id="brand-sub"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="main">
+
+    <!-- ============================ FORMULÁRIO ============================ -->
+    <section id="view-form" aria-labelledby="form-title">
+      <div class="card intro">
+        <div class="card-icon"><span class="icon">event_busy</span></div>
+        <div>
+          <h1 id="form-title">Solicitação de bloqueio de agenda</h1>
+          <p>Informe com antecedência os dias e horários em que não poderá realizar consultas ou exames.
+            Leva cerca de 2 minutos. Campos com <span style="color:var(--danger);font-weight:700">*</span> são obrigatórios.</p>
+        </div>
+      </div>
+
+      <form id="request-form" novalidate autocomplete="on">
+        <div id="form-sections"></div>
+
+        <!-- Armadilha anti-robô (não preencher) -->
+        <div class="hp-field" aria-hidden="true">
+          <label for="hp-website">Website</label>
+          <input type="text" id="hp-website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+
+        <div class="card submit-card">
+          <div class="card-header">
+            <div class="card-icon"><span class="icon">send</span></div>
+            <div>
+              <div class="card-title">Enviar resposta</div>
+              <div class="card-desc">Sua resposta será registrada para o setor de agendamento.</div>
+            </div>
+          </div>
+
+          <div class="timestamp">
+            <span class="icon">schedule</span>
+            <span>Data e horário da resposta (automático): <strong id="live-clock">—</strong></span>
+          </div>
+
+          <label class="checkbox-line mt-2">
+            <input type="checkbox" id="remember-me">
+            <span>Lembrar meus dados profissionais (nome, CRM, especialidade, telefone e e-mail) <b>somente neste dispositivo</b>.</span>
+          </label>
+
+          <div class="notice warning mt-2">
+            <span class="icon">shield_person</span>
+            <span><b>Privacidade (LGPD):</b> não informe nomes, documentos ou dados de pacientes, nem detalhes sobre a sua saúde.</span>
+          </div>
+
+          <div class="submit-actions">
+            <button type="submit" class="btn btn-primary btn-lg" id="btn-submit">
+              <span class="icon">send</span> Enviar
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- ============================ SUCESSO ============================ -->
+    <section id="view-success" hidden aria-live="polite">
+      <div class="card success-hero">
+        <div class="success-icon"><span class="icon fill">check_circle</span></div>
+        <h2>Resposta enviada com sucesso!</h2>
+        <p>Obrigado. Suas informações foram registradas.</p>
+        <div class="result-actions">
+          <button type="button" class="btn btn-primary" id="btn-new"><span class="icon">add</span> Enviar outra resposta</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer" id="app-footer"></footer>
+
+  <!-- Elementos globais de interface -->
+  <div class="loader" id="loader" hidden role="status" aria-live="assertive">
+    <div class="loader-box"><div class="spinner"></div><div class="loader-text" id="loader-text">Carregando...</div></div>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script>window.BOOT = <?!= bootstrap ?>;</script>
+  <script>
+/* =============================================================================
+   JavaScript.html — Formulário do médico (navegador)
+   Módulos: 1. Utilitários · 2. Comunicação · 3. Interface · 4. Validação
+            5. Identidade visual · 6. Formulário · 7. Inicialização
+   Toda validação feita aqui é repetida no servidor (Code.gs).
+   ============================================================================= */
+(function () {
+  'use strict';
+
+  var BOOT = window.BOOT || {};
+
+  // ===========================================================================
+  // 1. UTILITÁRIOS
+  // ===========================================================================
+  var U = {
+    $: function (sel, root) { return (root || document).querySelector(sel); },
+    $$: function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); },
+    esc: function (s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    },
+    icon: function (name, extra) {
+      return '<span class="icon ' + (extra || '') + '" aria-hidden="true">' + U.esc(name) + '</span>';
+    },
+    uuid: function () {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      var b = new Uint8Array(16);
+      crypto.getRandomValues(b);
+      b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+      var h = Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+      return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+    },
+    todayISO: function () {
+      try {
+        return new Intl.DateTimeFormat('en-CA', { timeZone: BOOT.timezone || 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      } catch (e) { return BOOT.today; }
+    },
+    nowHM: function () {
+      try {
+        return new Intl.DateTimeFormat('pt-BR', { timeZone: BOOT.timezone || 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+      } catch (e) { return ''; }
+    },
+    addDaysISO: function (iso, days) {
+      var p = iso.split('-');
+      return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + days)).toISOString().slice(0, 10);
+    },
+    diffDaysISO: function (a, b) {
+      var pa = a.split('-'), pb = b.split('-');
+      return Math.round((Date.UTC(+pb[0], +pb[1] - 1, +pb[2]) - Date.UTC(+pa[0], +pa[1] - 1, +pa[2])) / 86400000);
+    },
+    isoToBR: function (iso) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+      return m ? m[3] + '/' + m[2] + '/' + m[1] : String(iso || '');
+    },
+    isValidISODate: function (s) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+      if (!m) return false;
+      var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+      return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] && +m[1] >= 2000 && +m[1] <= 2100;
+    },
+    isValidEmail: function (s) {
+      return /^[A-Za-z0-9][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(String(s || '').trim());
+    },
+    formatPhone: function (s) {
+      var d = String(s || '').replace(/\D/g, '');
+      if (d.length > 11 && d.indexOf('55') === 0) d = d.slice(2);
+      d = d.slice(0, 11);
+      if (d.length <= 2) return d.length ? '(' + d : '';
+      if (d.length <= 6) return '(' + d.slice(0, 2) + ') ' + d.slice(2);
+      if (d.length <= 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+      return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+    },
+    /** localStorage protegido (pode estar indisponível em modo privado). */
+    store: (function () {
+      var s = null;
+      try { s = window.localStorage; s.setItem('__t', '1'); s.removeItem('__t'); } catch (e) { s = null; }
+      return {
+        get: function (k) { try { var v = s && s.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+        set: function (k, v) { try { if (s) s.setItem(k, JSON.stringify(v)); } catch (e) { /* ignora */ } },
+        remove: function (k) { try { if (s) s.removeItem(k); } catch (e) { /* ignora */ } }
+      };
+    })()
+  };
+
+  // ===========================================================================
+  // 2. COMUNICAÇÃO COM O SERVIDOR (google.script.run → Promise)
+  // ===========================================================================
+  function callServer(name) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      if (!window.google || !google.script || !google.script.run) {
+        reject({ code: 'OFFLINE', message: 'Abra o formulário pelo link publicado do Google Apps Script.' });
+        return;
+      }
+      var runner = google.script.run
+        .withSuccessHandler(function (res) {
+          if (res && res.ok) resolve(res.data);
+          else reject((res && res.error) || { code: 'INTERNAL', message: 'Resposta inválida do servidor.' });
+        })
+        .withFailureHandler(function () {
+          reject({ code: 'NETWORK', message: 'Falha de conexão. Verifique sua internet e tente novamente.' });
+        });
+      runner[name].apply(runner, args);
+    });
+  }
+
+  // ===========================================================================
+  // 3. INTERFACE: carregamento e mensagens
+  // ===========================================================================
+  var UI = {
+    loader: function (show, text) {
+      U.$('#loader-text').textContent = text || 'Enviando...';
+      U.$('#loader').hidden = !show;
+    },
+    toast: function (type, title, message) {
+      var icons = { success: 'check_circle', error: 'error', warning: 'warning', info: 'info' };
+      var el = document.createElement('div');
+      el.className = 'toast ' + type;
+      el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+      el.innerHTML = U.icon(icons[type] || 'info', 'fill') +
+        '<div class="toast-body"><div class="toast-title">' + U.esc(title) + '</div>' +
+        (message ? '<div class="toast-msg">' + U.esc(message) + '</div>' : '') + '</div>' +
+        '<button type="button" class="toast-close" aria-label="Fechar">' + U.icon('close') + '</button>';
+      var close = function () { el.classList.add('hide'); setTimeout(function () { el.remove(); }, 200); };
+      el.querySelector('.toast-close').addEventListener('click', close);
+      U.$('#toasts').appendChild(el);
+      setTimeout(close, type === 'error' ? 9000 : 5000);
+    }
+  };
+
+  // ===========================================================================
+  // 4. ESQUEMA DO FORMULÁRIO E VALIDAÇÃO (mesmas regras do servidor)
+  // ===========================================================================
+  var Schema = {
+    fields: BOOT.fields || [],
+    roles: BOOT.roles || {},
+    get: function (id) { return Schema.fields.filter(function (f) { return f.id === id; })[0] || null; },
+    conditionMet: function (cond, values) {
+      if (!cond) return false;
+      var v = values[cond.field];
+      return Array.isArray(cond.equals) ? cond.equals.indexOf(v) !== -1 : v === cond.equals;
+    },
+    hidden: function (f, values) { return Schema.conditionMet(f.hideWhen, values); },
+    required: function (f, values) {
+      if (Schema.hidden(f, values)) return false;
+      return f.required === true || Schema.conditionMet(f.requiredWhen, values);
+    },
+    normalize: function (f, raw) {
+      if (f.type === 'checkbox') return raw === true;
+      var s = raw == null ? '' : String(raw);
+      s = f.type === 'textarea' ? s.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n') : s.replace(/\s+/g, ' ');
+      s = s.trim();
+      if (f.transform === 'crm') s = s.toUpperCase().replace(/\s+/g, '').replace(/[\/.]/g, '-').replace(/^CRM-?/, '');
+      if (f.transform === 'email') s = s.toLowerCase();
+      if (f.transform === 'phone') s = U.formatPhone(s);
+      return s;
+    },
+    validateField: function (f, values) {
+      var v = values[f.id];
+      var req = Schema.required(f, values);
+      if (f.type === 'checkbox') return req && !v ? 'Marque esta opção para continuar.' : null;
+      if (!v) return req ? 'Campo obrigatório.' : null;
+      if (f.minLength && v.length < f.minLength) return 'Informe ao menos ' + f.minLength + ' caracteres.';
+      if (f.maxLength && v.length > f.maxLength) return 'Máximo de ' + f.maxLength + ' caracteres.';
+      switch (f.type) {
+        case 'email': if (!U.isValidEmail(v)) return 'Informe um e-mail válido.'; break;
+        case 'tel': var d = v.replace(/\D/g, ''); if (d.length < 10 || d.length > 11) return 'Informe o telefone com DDD. Ex.: (11) 91234-5678'; break;
+        case 'date': if (!U.isValidISODate(v)) return 'Data inválida.'; break;
+        case 'time': if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return 'Horário inválido.'; break;
+        case 'select': case 'radio':
+          if ((f.options || []).map(function (o) { return o.value; }).indexOf(v) === -1) return 'Selecione uma opção válida.';
+          break;
+      }
+      if (f.pattern && !new RegExp(f.pattern).test(v)) return f.patternMessage || 'Formato inválido.';
+      return null;
+    },
+    businessRules: function (values) {
+      var R = Schema.roles, rules = BOOT.rules || {}, errors = {};
+      var today = U.todayISO();
+      var start = values[R.startDate], end = values[R.endDate];
+      if (start && end && U.isValidISODate(start) && U.isValidISODate(end)) {
+        var minAdv = rules.minAdvanceDays || 0;
+        var minStart = U.addDaysISO(today, minAdv);
+        if (start < minStart) {
+          errors[R.startDate] = minAdv
+            ? 'É necessária antecedência mínima de ' + minAdv + ' dia(s): use a partir de ' + U.isoToBR(minStart) + '.'
+            : 'A data inicial não pode estar no passado.';
+        }
+        if (end < start) errors[R.endDate] = 'A data final não pode ser anterior à data inicial.';
+        if (end >= start && rules.maxRangeDays && U.diffDaysISO(start, end) + 1 > rules.maxRangeDays) {
+          errors[R.endDate] = 'O período máximo por resposta é de ' + rules.maxRangeDays + ' dias.';
+        }
+      }
+      if (Schema.get(R.fullDay) && !values[R.fullDay]) {
+        var st = values[R.startTime], et = values[R.endTime];
+        if (st && et && et <= st) errors[R.endTime] = 'O horário final deve ser posterior ao horário inicial.';
+        if (start === today && et && !errors[R.endTime] && et <= U.nowHM()) errors[R.endTime] = 'Este horário de hoje já passou.';
+      }
+      var ret = values[R.returnDate];
+      if (ret && end && ret < end) errors[R.returnDate] = 'A previsão de retorno não pode ser anterior à data final do bloqueio.';
+      return errors;
+    },
+    validateAll: function (values) {
+      var errors = {};
+      Schema.fields.forEach(function (f) { var m = Schema.validateField(f, values); if (m) errors[f.id] = m; });
+      if (!Object.keys(errors).length) {
+        var b = Schema.businessRules(values);
+        Object.keys(b).forEach(function (k) { errors[k] = b[k]; });
+      }
+      return errors;
+    }
+  };
+
+  // ===========================================================================
+  // 5. IDENTIDADE VISUAL
+  // ===========================================================================
+  function renderBrand() {
+    var c = BOOT.clinic || {};
+    var box = U.$('#brand-logo');
+    if (c.logoUrl && box) {
+      var img = new Image();
+      img.alt = 'Logomarca ' + (c.name || '');
+      img.referrerPolicy = 'no-referrer';
+      img.onload = function () { box.innerHTML = ''; box.appendChild(img); };
+      img.src = c.logoUrl;
+    }
+    U.$('#brand-sub').textContent = c.subtitle || '';
+    U.$('#app-footer').innerHTML = U.esc(c.footer || '') +
+      (c.phone ? ' · ' + U.icon('call') + ' ' + U.esc(c.phone) : '') +
+      '<div class="mt-1">' + U.icon('lock') + ' Dados tratados conforme a LGPD, apenas para a gestão de agendas.</div>';
+  }
+
+  // ===========================================================================
+  // 6. FORMULÁRIO
+  // ===========================================================================
+  var Form = {
+    REMEMBER_KEY: 'gastruns.medico.v1',
+    submissionId: null,
+    busy: false,
+
+    init: function () {
+      renderBrand();
+      this.form = U.$('#request-form');
+      this.renderSections();
+      this.loadRemembered();
+      this.applyConditions();
+      this.updateDateLimits();
+      this.bindEvents();
+      this.startClock();
+      this.submissionId = U.uuid();
+    },
+
+    // ---------- Campos gerados a partir do esquema (Code.gs) ----------
+    renderSections: function () {
+      var self = this;
+      U.$('#form-sections').innerHTML = (BOOT.sections || []).map(function (s) {
+        var fields = Schema.fields.filter(function (f) { return f.section === s.id; });
+        if (!fields.length) return '';
+        return '<div class="card"><div class="card-header"><div class="card-icon">' + U.icon(s.icon || 'description') + '</div>' +
+          '<div><div class="card-title">' + U.esc(s.title) + '</div>' +
+          (s.description ? '<div class="card-desc">' + U.esc(s.description) + '</div>' : '') + '</div></div>' +
+          '<div class="grid">' + fields.map(function (f) { return self.renderField(f); }).join('') + '</div></div>';
+      }).join('');
+    },
+
+    renderField: function (f) {
+      var id = 'f-' + f.id, errId = 'err-' + f.id, helpId = 'help-' + f.id;
+      var describedBy = errId + (f.help && f.type !== 'checkbox' ? ' ' + helpId : '');
+      var common = ' id="' + id + '" name="' + U.esc(f.id) + '" aria-describedby="' + describedBy + '"';
+      var label = '<label for="' + id + '">' + U.esc(f.label) + '<span class="req-mark" aria-hidden="true">*</span></label>';
+      var control;
+      switch (f.type) {
+        case 'select':
+          control = '<select class="select"' + common + '><option value="">Selecione...</option>' +
+            (f.options || []).map(function (o) { return '<option value="' + U.esc(o.value) + '">' + U.esc(o.label) + '</option>'; }).join('') + '</select>';
+          break;
+        case 'radio':
+          label = '<div class="field-label" id="lbl-' + f.id + '">' + U.esc(f.label) + '<span class="req-mark" aria-hidden="true">*</span></div>';
+          control = '<div class="choice-group" role="radiogroup" aria-labelledby="lbl-' + f.id + '" aria-describedby="' + describedBy + '">' +
+            (f.options || []).map(function (o, i) {
+              return '<label class="choice"><input type="radio" name="' + U.esc(f.id) + '" value="' + U.esc(o.value) + '"' + (i === 0 ? ' id="' + id + '"' : '') + '>' +
+                '<span>' + (o.icon ? U.icon(o.icon) : '') + U.esc(o.label) + '</span></label>';
+            }).join('') + '</div>';
+          break;
+        case 'checkbox':
+          label = '';
+          control = '<label class="switch" for="' + id + '"><input type="checkbox"' + common + '><span class="track"></span>' +
+            '<span class="switch-text">' + U.esc(f.label) + (f.help ? '<small>' + U.esc(f.help) + '</small>' : '') + '</span></label>';
+          break;
+        case 'textarea':
+          control = '<textarea class="textarea" rows="4"' + common + (f.maxLength ? ' maxlength="' + f.maxLength + '"' : '') +
+            (f.placeholder ? ' placeholder="' + U.esc(f.placeholder) + '"' : '') + '></textarea>' +
+            (f.maxLength ? '<div class="char-count" data-count-for="' + f.id + '">0/' + f.maxLength + '</div>' : '');
+          break;
+        default:
+          var type = { email: 'email', tel: 'tel', date: 'date', time: 'time' }[f.type] || 'text';
+          control = '<input class="input" type="' + type + '"' + common +
+            (f.maxLength ? ' maxlength="' + f.maxLength + '"' : '') +
+            (f.placeholder ? ' placeholder="' + U.esc(f.placeholder) + '"' : '') +
+            (f.autocomplete ? ' autocomplete="' + U.esc(f.autocomplete) + '"' : '') +
+            (f.type === 'tel' ? ' inputmode="tel" maxlength="16"' : '') +
+            (f.transform === 'crm' ? ' autocapitalize="characters" spellcheck="false"' : '') +
+            (f.type === 'email' ? ' inputmode="email" spellcheck="false" autocapitalize="off"' : '') + '>';
+      }
+      return '<div class="field field-' + (f.width === 'half' ? 'half' : 'full') + '" data-field="' + U.esc(f.id) + '">' +
+        label + control +
+        (f.help && f.type !== 'checkbox' ? '<div class="help" id="' + helpId + '">' + U.esc(f.help) + '</div>' : '') +
+        '<div class="field-error" id="' + errId + '" role="alert">' + U.icon('error') + '<span></span></div></div>';
+    },
+
+    // ---------- Valores ----------
+    control: function (id) { return this.form.querySelector('[name="' + id + '"]'); },
+
+    rawValues: function () {
+      var self = this, values = {};
+      Schema.fields.forEach(function (f) {
+        if (f.type === 'checkbox') { values[f.id] = !!(self.control(f.id) || {}).checked; return; }
+        if (f.type === 'radio') {
+          var checked = self.form.querySelector('input[name="' + f.id + '"]:checked');
+          values[f.id] = checked ? checked.value : '';
+          return;
+        }
+        var el = self.control(f.id);
+        values[f.id] = el ? el.value : '';
+      });
+      return values;
+    },
+
+    values: function () {
+      var raw = this.rawValues(), values = {};
+      Schema.fields.forEach(function (f) { values[f.id] = Schema.normalize(f, raw[f.id]); });
+      Schema.fields.forEach(function (f) { if (Schema.hidden(f, values)) values[f.id] = f.type === 'checkbox' ? false : ''; });
+      return values;
+    },
+
+    setValue: function (f, v) {
+      if (f.type === 'checkbox') { var c = this.control(f.id); if (c) c.checked = !!v; return; }
+      if (f.type === 'radio') {
+        U.$$('input[name="' + f.id + '"]', this.form).forEach(function (r) { r.checked = r.value === v; });
+        return;
+      }
+      var el = this.control(f.id);
+      if (el) el.value = v == null ? '' : v;
+    },
+
+    // ---------- Campos condicionais e limites de data ----------
+    applyConditions: function () {
+      var self = this, values = this.rawValues();
+      Schema.fields.forEach(function (f) {
+        var wrap = self.form.querySelector('[data-field="' + f.id + '"]');
+        if (!wrap) return;
+        var hidden = Schema.hidden(f, values);
+        wrap.hidden = hidden;
+        if (hidden) self.clearError(f.id);
+        var req = Schema.required(f, values);
+        wrap.classList.toggle('is-required', req);
+        var el = self.control(f.id);
+        if (el) el.setAttribute('aria-required', req ? 'true' : 'false');
+      });
+    },
+
+    updateDateLimits: function () {
+      var R = Schema.roles, rules = BOOT.rules || {};
+      var minStart = U.addDaysISO(U.todayISO(), rules.minAdvanceDays || 0);
+      var start = this.control(R.startDate), end = this.control(R.endDate), ret = this.control(R.returnDate);
+      if (start) start.min = minStart;
+      if (end) {
+        end.min = (start && start.value) || minStart;
+        if (start && start.value && rules.maxRangeDays) end.max = U.addDaysISO(start.value, rules.maxRangeDays - 1); else end.removeAttribute('max');
+      }
+      if (ret) ret.min = (end && end.value) || (start && start.value) || minStart;
+    },
+
+    // ---------- Erros ----------
+    showError: function (id, msg) {
+      var wrap = this.form.querySelector('[data-field="' + id + '"]');
+      if (!wrap) return;
+      wrap.classList.add('has-error');
+      wrap.querySelector('.field-error span').textContent = msg;
+      var el = this.control(id);
+      if (el) el.setAttribute('aria-invalid', 'true');
+    },
+    clearError: function (id) {
+      var wrap = this.form.querySelector('[data-field="' + id + '"]');
+      if (!wrap) return;
+      wrap.classList.remove('has-error');
+      var el = this.control(id);
+      if (el) el.removeAttribute('aria-invalid');
+    },
+    showErrors: function (errors) {
+      var self = this, first = null;
+      Schema.fields.forEach(function (f) {
+        if (errors[f.id]) { self.showError(f.id, errors[f.id]); if (!first) first = f.id; } else self.clearError(f.id);
+      });
+      if (!first) return;
+      var wrap = this.form.querySelector('[data-field="' + first + '"]');
+      if (wrap) wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      var el = this.control(first);
+      if (el && el.focus) setTimeout(function () { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }, 350);
+    },
+    validateOne: function (id) {
+      var f = Schema.get(id);
+      if (!f) return;
+      var values = this.values();
+      var msg = Schema.validateField(f, values) || Schema.businessRules(values)[id];
+      if (msg) this.showError(id, msg); else this.clearError(id);
+    },
+
+    // ---------- Eventos ----------
+    bindEvents: function () {
+      var self = this, R = Schema.roles;
+      this.form.addEventListener('input', function (ev) {
+        var t = ev.target, f = Schema.get(t.name);
+        if (!f) return;
+        if (f.transform === 'phone') t.value = U.formatPhone(t.value);
+        if (f.transform === 'crm') t.value = t.value.toUpperCase().replace(/[^0-9A-Z\-\/ ]/g, '');
+        if (f.type === 'textarea' && f.maxLength) {
+          var counter = self.form.querySelector('[data-count-for="' + f.id + '"]');
+          if (counter) counter.textContent = t.value.length + '/' + f.maxLength;
+        }
+        var wrap = self.form.querySelector('[data-field="' + f.id + '"]');
+        if (wrap && wrap.classList.contains('has-error')) self.validateOne(f.id);
+      });
+      this.form.addEventListener('change', function (ev) {
+        var f = Schema.get(ev.target.name);
+        self.applyConditions();
+        self.updateDateLimits();
+        if (!f) return;
+        if (['select', 'radio', 'date', 'time', 'checkbox'].indexOf(f.type) !== -1) self.validateOne(f.id);
+        [R.startDate, R.endDate, R.returnDate, R.startTime, R.endTime, R.notes].forEach(function (id) {
+          var w = self.form.querySelector('[data-field="' + id + '"]');
+          if (id !== f.id && w && w.classList.contains('has-error')) self.validateOne(id);
+        });
+      });
+      this.form.addEventListener('focusout', function (ev) {
+        var f = Schema.get(ev.target.name);
+        if (f && ev.target.value && f.type !== 'radio' && f.type !== 'checkbox') self.validateOne(f.id);
+      });
+      this.form.addEventListener('submit', function (ev) { ev.preventDefault(); self.submit(); });
+      U.$('#btn-new').addEventListener('click', function () { self.reset(); });
+      U.$('#remember-me').addEventListener('change', function (ev) { if (!ev.target.checked) U.store.remove(self.REMEMBER_KEY); });
+    },
+
+    startClock: function () {
+      var offset = (BOOT.serverTime || Date.now()) - Date.now();
+      var fmt;
+      try {
+        fmt = new Intl.DateTimeFormat('pt-BR', { timeZone: BOOT.timezone || 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      } catch (e) { fmt = null; }
+      var tick = function () {
+        var d = new Date(Date.now() + offset);
+        U.$('#live-clock').textContent = fmt ? fmt.format(d).replace(',', '') : d.toLocaleString('pt-BR');
+      };
+      tick();
+      setInterval(tick, 1000);
+    },
+
+    // ---------- Lembrar dados (opcional, só neste aparelho) ----------
+    loadRemembered: function () {
+      var self = this, data = U.store.get(this.REMEMBER_KEY);
+      if (!data) return;
+      Schema.fields.forEach(function (f) { if (f.remember && data[f.id] != null) self.setValue(f, data[f.id]); });
+      U.$('#remember-me').checked = true;
+    },
+    persistRemember: function (values) {
+      if (!U.$('#remember-me').checked) { U.store.remove(this.REMEMBER_KEY); return; }
+      var data = {};
+      Schema.fields.forEach(function (f) { if (f.remember) data[f.id] = values[f.id]; });
+      U.store.set(this.REMEMBER_KEY, data);
+    },
+
+    // ---------- Envio ----------
+    submit: function () {
+      var self = this;
+      if (this.busy) return;
+      var values = this.values();
+      var errors = Schema.validateAll(values);
+      this.showErrors(errors);
+      if (Object.keys(errors).length) {
+        UI.toast('error', 'Verifique o formulário', 'Há campos obrigatórios ou inválidos destacados em vermelho.');
+        return;
+      }
+      this.busy = true;
+      var btn = U.$('#btn-submit');
+      btn.disabled = true;
+      UI.loader(true, 'Enviando sua resposta...');
+      callServer('submitResponse', { submissionId: this.submissionId, data: values, website: U.$('#hp-website').value })
+        .then(function () {
+          self.persistRemember(values);
+          U.$('#toasts').innerHTML = '';
+          U.$('#view-form').hidden = true;
+          U.$('#view-success').hidden = false;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        })
+        .catch(function (err) {
+          err = err || {};
+          if (err.code === 'VALIDATION' && err.details && err.details.fields) self.showErrors(err.details.fields);
+          var title = err.code === 'DUPLICATE' ? 'Resposta já enviada' : 'Não foi possível enviar';
+          UI.toast(err.code === 'DUPLICATE' ? 'warning' : 'error', title, err.message || 'Tente novamente.');
+        })
+        .then(function () {
+          UI.loader(false);
+          self.busy = false;
+          btn.disabled = false;
+        });
+    },
+
+    reset: function () {
+      var self = this;
+      this.form.reset();
+      Schema.fields.forEach(function (f) { self.clearError(f.id); });
+      U.$$('.char-count', this.form).forEach(function (c) { c.textContent = '0/' + c.textContent.split('/')[1]; });
+      this.loadRemembered();
+      this.applyConditions();
+      this.updateDateLimits();
+      this.submissionId = U.uuid();
+      U.$('#view-success').hidden = true;
+      U.$('#view-form').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  // ===========================================================================
+  // 7. INICIALIZAÇÃO
+  // ===========================================================================
+  function start() {
+    try {
+      Form.init();
+    } catch (e) {
+      console.error(e);
+      UI.toast('error', 'Erro ao carregar o formulário', 'Recarregue a página. Se o problema persistir, contate o setor de agendamento.');
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+</body>
+</html>

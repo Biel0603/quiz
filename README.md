@@ -38,9 +38,21 @@ O sistema cria estas abas automaticamente:
 
 Se você apagar ou corrigir linhas na aba *Respostas*, use **🩺 Gastruns > Atualizar dashboard** para recalcular.
 
-## 3. Instalação (cerca de 10 minutos)
+## 3. Instalação rápida (2 arquivos, cerca de 5 minutos)
 
-### 3.1 Criar a planilha e colar os arquivos
+A pasta **`instalacao-rapida/`** tem o sistema inteiro em só 2 arquivos: `Code.gs` e `Index.html`, com o visual e o comportamento já embutidos.
+
+1. Crie uma planilha em branco em [sheets.google.com](https://sheets.google.com) e abra **Extensões > Apps Script**.
+2. No `Código.gs`, apague tudo e cole `instalacao-rapida/Code.gs`.
+3. Clique em **"+" > HTML**, digite o nome `Index` e cole `instalacao-rapida/Index.html` (apague o conteúdo padrão antes).
+4. Salve, selecione a função **`setup`**, clique em **Executar** e autorize. Se aparecer "app não verificado": **Avançado > Acessar**.
+5. Clique em **Implantar > Nova implantação > App da Web**, com **Executar como: Eu** e **Quem pode acessar: Qualquer pessoa**, e depois em **Implantar**. A URL gerada é o link do formulário.
+
+> Para desenvolvedores: a pasta `instalacao-rapida/` é gerada a partir de `src/` com `node scripts/gerar-instalacao-rapida.js`.
+
+## 3b. Instalação completa (arquivos separados)
+
+### 3b.1 Criar a planilha e colar os arquivos
 1. Em [sheets.google.com](https://sheets.google.com), com a conta Google da clínica, crie uma planilha em branco. Exemplo de nome: **"Gastruns – Bloqueio de Agenda"**.
 2. Abra **Extensões > Apps Script**.
 3. No arquivo `Código.gs`, apague tudo e cole o conteúdo de `src/Code.gs`.
@@ -48,14 +60,14 @@ Se você apagar ou corrigir linhas na aba *Respostas*, use **🩺 Gastruns > Atu
 5. Em **Configurações do projeto** (engrenagem), marque **"Mostrar arquivo de manifesto appsscript.json"**. Abra o `appsscript.json` e cole o conteúdo de `src/appsscript.json`.
 6. Clique em **Salvar**.
 
-### 3.2 Preparar a planilha e autorizar
+### 3b.2 Preparar a planilha e autorizar
 1. Selecione a função **`setup`** e clique em **Executar**.
 2. Clique em **Revisar permissões**, escolha a conta e clique em **Permitir**.
    - Se aparecer *"O Google não verificou este app"*, clique em **Avançado > Acessar (não seguro)**. Esse aviso é normal em scripts próprios.
    - Permissões pedidas: **planilhas** (gravar as respostas e montar o dashboard), **menu na planilha** e **seu e-mail** (confirmar que só editores usam o menu).
 3. Volte à planilha e recarregue a página (F5). As abas e o menu **🩺 Gastruns** aparecem.
 
-### 3.3 Publicar o formulário
+### 3b.3 Publicar o formulário
 1. No Apps Script, clique em **Implantar > Nova implantação > (engrenagem) Aplicativo da Web**.
 2. Preencha:
    - **Executar como:** **Eu**
@@ -66,7 +78,7 @@ O menu **🩺 Gastruns > Exibir link do formulário** mostra esse link a qualque
 
 **Depois de alterar o código:** **Implantar > Gerenciar implantações > ✏️ > Versão: Nova versão > Implantar**. O link continua o mesmo.
 
-### 3.4 Personalizar (aba Configurações)
+### Personalizar (aba Configurações)
 
 | Chave | O que informar |
 |---|---|
@@ -109,7 +121,7 @@ As perguntas ficam na lista `FORM_FIELDS`, no início do `Code.gs`. Exemplo de c
   type: 'select', required: true, options: ['Matriz', 'Filial Centro'], width: 'half' }
 ```
 
-A coluna nova é criada sozinha na aba *Respostas*. Tipos aceitos: `text`, `email`, `tel`, `date`, `time`, `select`, `radio`, `checkbox`, `textarea`. Depois de alterar, publique uma nova versão (item 3.3).
+A coluna nova é criada sozinha na aba *Respostas*. Tipos aceitos: `text`, `email`, `tel`, `date`, `time`, `select`, `radio`, `checkbox`, `textarea`. Depois de alterar, publique uma nova versão (Implantar > Gerenciar implantações > ✏️ > Nova versão).
 
 ## 7. Problemas comuns
 

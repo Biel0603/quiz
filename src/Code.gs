@@ -970,7 +970,8 @@ function requireSpreadsheetEditor_(ss) {
   return active;
 }
 
-function tz_() { return Session.getScriptTimeZone() || APP.DEFAULT_TIMEZONE; }
+/** Fuso horário fixo da clínica (não depende da configuração do projeto). */
+function tz_() { return APP.DEFAULT_TIMEZONE; }
 
 function todayISO_() { return Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'); }
 

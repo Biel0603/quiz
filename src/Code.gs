@@ -221,7 +221,7 @@ const DEFAULT_SPECIALTIES = [
  * public:true -> pode ser enviada ao navegador. As demais NUNCA saem do servidor.
  */
 const DEFAULT_SETTINGS = [
-  { key: 'NOME_CLINICA', value: 'Nome da Clínica', public: true,
+  { key: 'NOME_CLINICA', value: 'Clínica Gastruns', public: true,
     description: 'Nome exibido no topo do sistema, nos e-mails e nas mensagens de WhatsApp.' },
   { key: 'SUBTITULO', value: 'Setor de Gestão de Agendas', public: true,
     description: 'Texto exibido abaixo do nome da clínica.' },

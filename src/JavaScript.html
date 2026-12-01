@@ -142,7 +142,9 @@
       var v = values[cond.field];
       return Array.isArray(cond.equals) ? cond.equals.indexOf(v) !== -1 : v === cond.equals;
     },
-    hidden: function (f, values) { return Schema.conditionMet(f.hideWhen, values); },
+    hidden: function (f, values) {
+      return Schema.conditionMet(f.hideWhen, values) || (!!f.showWhen && !Schema.conditionMet(f.showWhen, values));
+    },
     required: function (f, values) {
       if (Schema.hidden(f, values)) return false;
       return f.required === true || Schema.conditionMet(f.requiredWhen, values);
@@ -198,8 +200,6 @@
         if (st && et && et <= st) errors[R.endTime] = 'O horário final deve ser posterior ao horário inicial.';
         if (start === today && et && !errors[R.endTime] && et <= U.nowHM()) errors[R.endTime] = 'Este horário de hoje já passou.';
       }
-      var ret = values[R.returnDate];
-      if (ret && end && ret < end) errors[R.returnDate] = 'A previsão de retorno não pode ser anterior à data final do bloqueio.';
       return errors;
     },
     validateAll: function (values) {
@@ -278,7 +278,7 @@
           break;
         case 'radio':
           label = '<div class="field-label" id="lbl-' + f.id + '">' + U.esc(f.label) + '<span class="req-mark" aria-hidden="true">*</span></div>';
-          control = '<div class="choice-group" role="radiogroup" aria-labelledby="lbl-' + f.id + '" aria-describedby="' + describedBy + '">' +
+          control = '<div class="choice-group' + ((f.options || []).some(function (o) { return !o.icon; }) ? ' choice-list' : '') + '" role="radiogroup" aria-labelledby="lbl-' + f.id + '" aria-describedby="' + describedBy + '">' +
             (f.options || []).map(function (o, i) {
               return '<label class="choice"><input type="radio" name="' + U.esc(f.id) + '" value="' + U.esc(o.value) + '"' + (i === 0 ? ' id="' + id + '"' : '') + '>' +
                 '<span>' + (o.icon ? U.icon(o.icon) : '') + U.esc(o.label) + '</span></label>';
@@ -286,7 +286,7 @@
           break;
         case 'checkbox':
           label = '';
-          control = '<label class="switch" for="' + id + '"><input type="checkbox"' + common + '><span class="track"></span>' +
+          control = '<label class="switch" for="' + id + '"><input type="checkbox"' + common + (f.default ? ' checked' : '') + '><span class="track"></span>' +
             '<span class="switch-text">' + U.esc(f.label) + (f.help ? '<small>' + U.esc(f.help) + '</small>' : '') + '</span></label>';
           break;
         case 'textarea':
@@ -364,13 +364,12 @@
     updateDateLimits: function () {
       var R = Schema.roles, rules = BOOT.rules || {};
       var minStart = U.addDaysISO(U.todayISO(), rules.minAdvanceDays || 0);
-      var start = this.control(R.startDate), end = this.control(R.endDate), ret = this.control(R.returnDate);
+      var start = this.control(R.startDate), end = this.control(R.endDate);
       if (start) start.min = minStart;
       if (end) {
         end.min = (start && start.value) || minStart;
         if (start && start.value && rules.maxRangeDays) end.max = U.addDaysISO(start.value, rules.maxRangeDays - 1); else end.removeAttribute('max');
       }
-      if (ret) ret.min = (end && end.value) || (start && start.value) || minStart;
     },
 
     // ---------- Erros ----------
@@ -429,7 +428,7 @@
         self.updateDateLimits();
         if (!f) return;
         if (['select', 'radio', 'date', 'time', 'checkbox'].indexOf(f.type) !== -1) self.validateOne(f.id);
-        [R.startDate, R.endDate, R.returnDate, R.startTime, R.endTime, R.notes].forEach(function (id) {
+        [R.startDate, R.endDate, R.startTime, R.endTime, R.otherReason].forEach(function (id) {
           var w = self.form.querySelector('[data-field="' + id + '"]');
           if (id !== f.id && w && w.classList.contains('has-error')) self.validateOne(id);
         });

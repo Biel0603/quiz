@@ -168,6 +168,9 @@ p { margin: 0; }
 /* Opções em formato de "cartões" (radio) */
 .choice-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .choice { position: relative; }
+.choice-list { grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 640px) { .choice-list { grid-template-columns: 1fr 1fr; } }
+.choice-list .choice > span { justify-content: flex-start; min-height: 46px; text-align: left; }
 .choice input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
 .choice > span {
   display: flex; align-items: center; justify-content: center; gap: 8px;

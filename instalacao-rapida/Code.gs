@@ -26,10 +26,10 @@
 
 const APP = Object.freeze({
   VERSION: '2.0.0',
-  STRUCTURE_VERSION: '3',
+  STRUCTURE_VERSION: '4',
   DEFAULT_TIMEZONE: 'America/Sao_Paulo',
   LOCK_TIMEOUT_MS: 25000,
-  SUBMIT_LIMIT_PER_HOUR: 10,   // respostas por CRM, por hora
+  SUBMIT_LIMIT_PER_HOUR: 10,   // respostas por médico, por hora
   MAX_TEXT_LENGTH: 5000
 });
 
@@ -43,9 +43,9 @@ const SHEETS = Object.freeze({
 
 /** Seções do formulário (ícones: Google Material Symbols). */
 const FORM_SECTIONS = [
-  { id: 'medico',  title: 'Dados do médico',     icon: 'stethoscope', description: 'Identificação profissional.' },
-  { id: 'periodo', title: 'Período do bloqueio', icon: 'event_busy',  description: 'Quando a agenda deverá ficar indisponível.' },
-  { id: 'motivo',  title: 'Motivo',              icon: 'edit_note',   description: 'Não informe dados de pacientes nem detalhes de saúde.' }
+  { id: 'medico',  title: 'Profissional',          icon: 'stethoscope', description: 'Quem está solicitando.' },
+  { id: 'periodo', title: 'Atendimento e dias',    icon: 'event_busy',  description: 'O que será desbloqueado e em quais dias.' },
+  { id: 'motivo',  title: 'Motivo do desbloqueio', icon: 'edit_note',   description: 'Não informe dados de pacientes nem detalhes de saúde.' }
 ];
 
 /**
@@ -59,6 +59,8 @@ const FORM_SECTIONS = [
  *  required      obrigatório
  *  requiredWhen  { field, equals } obrigatório só nessa condição
  *  hideWhen      { field, equals } oculto (e ignorado) nessa condição
+ *  showWhen      { field, equals } exibido somente nessa condição
+ *  default       valor inicial (ex.: true para checkbox já marcado)
  *  options       opções fixas (texto ou { value, label, icon })
  *  optionsSource 'especialidades' (aba Especialidades) ou 'motivos' (aba Configurações)
  *  minLength / maxLength / pattern / patternMessage / placeholder / help / autocomplete
@@ -67,42 +69,30 @@ const FORM_SECTIONS = [
  *  remember      pode ser lembrado no aparelho do médico (opcional)
  */
 const FORM_FIELDS = [
-  { id: 'nome', label: 'Nome completo do médico', column: 'Nome do Médico', section: 'medico', type: 'text',
-    required: true, minLength: 5, maxLength: 120, transform: 'name', width: 'full', remember: true,
-    autocomplete: 'name', placeholder: 'Ex.: Maria Fernanda Souza',
+  { id: 'nome', label: 'Nome do médico', column: 'Profissional', section: 'medico', type: 'text',
+    required: true, minLength: 3, maxLength: 120, transform: 'name', width: 'half', remember: true,
+    autocomplete: 'name', placeholder: 'Ex.: Dra. Maria Souza',
     pattern: "^[A-Za-zÀ-ÖØ-öø-ÿ'.\\- ]+$", patternMessage: 'Use apenas letras, espaços, pontos, hífens ou apóstrofos.' },
 
-  { id: 'crm', label: 'CRM', column: 'CRM', section: 'medico', type: 'text',
-    required: true, maxLength: 12, transform: 'crm', width: 'half', remember: true,
-    placeholder: 'Ex.: 123456-SP', help: 'Número do CRM com a UF.',
-    pattern: '^[0-9]{4,8}(-[A-Z]{2})?$', patternMessage: 'Informe de 4 a 8 dígitos, opcionalmente com a UF. Ex.: 123456-SP' },
-
-  { id: 'especialidade', label: 'Especialidade médica', column: 'Especialidade', section: 'medico', type: 'select',
+  { id: 'especialidade', label: 'Especialidade', column: 'Especialidade', section: 'medico', type: 'select',
     required: true, optionsSource: 'especialidades', width: 'half', remember: true },
 
-  { id: 'telefone', label: 'Telefone para contato', column: 'Telefone', section: 'medico', type: 'tel',
-    required: true, transform: 'phone', width: 'half', remember: true, autocomplete: 'tel', placeholder: '(11) 91234-5678' },
-
-  { id: 'email', label: 'E-mail', column: 'E-mail', section: 'medico', type: 'email',
-    required: true, maxLength: 120, transform: 'email', width: 'half', remember: true, autocomplete: 'email',
-    placeholder: 'nome@exemplo.com' },
-
-  { id: 'tipoAtendimento', label: 'Tipo de atendimento', column: 'Tipo de Atendimento', section: 'periodo', type: 'radio',
+  { id: 'tipoAtendimento', label: 'O desbloqueio é de', column: 'Tipo de Atendimento', section: 'periodo', type: 'radio',
     required: true, width: 'full',
     options: [
       { value: 'Consulta', icon: 'stethoscope' },
       { value: 'Exame', icon: 'biotech' },
-      { value: 'Ambos', icon: 'done_all' }
+      { value: 'Ambos', label: 'Consulta e exame', icon: 'done_all' }
     ] },
 
-  { id: 'dataInicial', label: 'Data inicial do bloqueio', column: 'Data Inicial', section: 'periodo', type: 'date',
+  { id: 'dataInicial', label: 'Data de início', column: 'Data de Início', section: 'periodo', type: 'date',
     required: true, width: 'half' },
 
-  { id: 'dataFinal', label: 'Data final do bloqueio', column: 'Data Final', section: 'periodo', type: 'date',
-    required: true, width: 'half' },
+  { id: 'dataFinal', label: 'Data de término', column: 'Data de Término', section: 'periodo', type: 'date',
+    required: true, width: 'half', help: 'Se for um único dia, repita a data de início.' },
 
-  { id: 'diaInteiro', label: 'Bloquear o dia inteiro', column: 'Dia Inteiro', section: 'periodo', type: 'checkbox',
-    width: 'full', help: 'Marque para bloquear todos os horários das datas informadas.' },
+  { id: 'diaInteiro', label: 'Dia inteiro', column: 'Dia Inteiro', section: 'periodo', type: 'checkbox', default: true,
+    width: 'full', help: 'Desmarque para informar um horário específico.' },
 
   { id: 'horaInicial', label: 'Horário inicial', column: 'Horário Inicial', section: 'periodo', type: 'time',
     required: true, hideWhen: { field: 'diaInteiro', equals: true }, width: 'half' },
@@ -110,24 +100,20 @@ const FORM_FIELDS = [
   { id: 'horaFinal', label: 'Horário final', column: 'Horário Final', section: 'periodo', type: 'time',
     required: true, hideWhen: { field: 'diaInteiro', equals: true }, width: 'half' },
 
-  { id: 'previsaoRetorno', label: 'Previsão de retorno', column: 'Previsão de Retorno', section: 'periodo', type: 'date',
-    required: false, width: 'half', help: 'Data prevista para retomar os atendimentos (opcional).' },
-
-  { id: 'motivo', label: 'Motivo do bloqueio da agenda', column: 'Motivo', section: 'motivo', type: 'select',
+  { id: 'motivo', label: 'Selecione o motivo', column: 'Motivo', section: 'motivo', type: 'radio',
     required: true, optionsSource: 'motivos', width: 'full' },
 
-  { id: 'observacoes', label: 'Observações adicionais', column: 'Observações', section: 'motivo', type: 'textarea',
-    required: false, requiredWhen: { field: 'motivo', equals: 'Outro' }, maxLength: 1000, width: 'full',
-    placeholder: 'Ex.: remarcar pacientes já agendados para a semana seguinte.',
-    help: 'Obrigatório quando o motivo for "Outro". Não inclua dados de pacientes nem informações de saúde.' }
+  { id: 'outroMotivo', label: 'Qual o motivo?', column: 'Outro Motivo', section: 'motivo', type: 'text',
+    required: true, showWhen: { field: 'motivo', equals: 'Outro' }, maxLength: 200, width: 'full',
+    placeholder: 'Descreva brevemente o motivo' }
 ];
 
 /** Papel de cada campo nas regras (datas, duplicidade, dashboard). */
 const FIELD_ROLES = Object.freeze({
-  name: 'nome', crm: 'crm', specialty: 'especialidade', type: 'tipoAtendimento',
+  name: 'nome', specialty: 'especialidade', type: 'tipoAtendimento',
   startDate: 'dataInicial', endDate: 'dataFinal', fullDay: 'diaInteiro',
-  startTime: 'horaInicial', endTime: 'horaFinal', returnDate: 'previsaoRetorno',
-  reason: 'motivo', notes: 'observacoes'
+  startTime: 'horaInicial', endTime: 'horaFinal',
+  reason: 'motivo', otherReason: 'outroMotivo'
 });
 
 /** Colunas de controle da aba "Respostas". */
@@ -152,10 +138,10 @@ const DEFAULT_SPECIALTIES = [
 /** Configurações editáveis na aba "Configurações" (sem mexer no código). */
 const DEFAULT_SETTINGS = [
   { key: 'NOME_CLINICA', value: 'Clínica Gastruns', description: 'Nome exibido no topo do formulário e no dashboard.' },
-  { key: 'SUBTITULO', value: 'Bloqueio de agenda médica', description: 'Texto exibido abaixo do nome da clínica.' },
+  { key: 'SUBTITULO', value: 'Solicitação de desbloqueio de agenda médica', description: 'Texto exibido abaixo do nome da clínica.' },
   { key: 'LOGO_URL', value: '',
     description: 'URL pública da logomarca. Imagem no Google Drive: compartilhe como "Qualquer pessoa com o link" e use https://drive.google.com/thumbnail?id=ID_DO_ARQUIVO&sz=w400' },
-  { key: 'MOTIVOS', value: 'Férias;Congresso ou evento científico;Curso ou capacitação;Compromisso pessoal;Licença ou afastamento;Atividade administrativa ou reunião;Plantão em outra unidade;Outro',
+  { key: 'MOTIVOS', value: 'Férias / Recesso;Congresso / Curso / Evento Científico;Compromisso Pessoal / Saúde;Reunião Clínica / Administrativa;Outro',
     description: 'Opções do campo "Motivo", separadas por ponto e vírgula. Mantenha "Outro" para exigir detalhamento.' },
   { key: 'ANTECEDENCIA_MINIMA_DIAS', value: '0', description: 'Dias mínimos de antecedência para a data inicial (0 = a partir de hoje).' },
   { key: 'PERIODO_MAXIMO_DIAS', value: '180', description: 'Quantidade máxima de dias em uma única resposta.' },
@@ -175,7 +161,7 @@ function doGet() {
     template.bootstrap = safeJson_(buildBootstrap_(settings));
     template.clinicName = settings.NOME_CLINICA;
     return template.evaluate()
-      .setTitle('Bloqueio de Agenda · ' + settings.NOME_CLINICA)
+      .setTitle('Desbloqueio de Agenda · ' + settings.NOME_CLINICA)
       .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
   } catch (err) {
     console.error('doGet', err && err.stack ? err.stack : err);
@@ -509,7 +495,9 @@ function conditionMet_(cond, values) {
   return Array.isArray(cond.equals) ? cond.equals.indexOf(v) !== -1 : v === cond.equals;
 }
 
-function isFieldHidden_(field, values) { return conditionMet_(field.hideWhen, values); }
+function isFieldHidden_(field, values) {
+  return conditionMet_(field.hideWhen, values) || (!!field.showWhen && !conditionMet_(field.showWhen, values));
+}
 
 function isFieldRequired_(field, values) {
   if (isFieldHidden_(field, values)) return false;
@@ -601,8 +589,6 @@ function validateBusinessRules_(values, settings) {
       errors[R.endTime] = 'Este horário de hoje já passou.';
     }
   }
-  const ret = values[R.returnDate];
-  if (ret && end && ret < end) errors[R.returnDate] = 'A previsão de retorno não pode ser anterior à data final do bloqueio.';
   return errors;
 }
 
@@ -615,8 +601,9 @@ function storeValue_(field, v) {
 /** Identifica respostas com o mesmo conteúdo essencial (evita duplicidade). */
 function dedupKey_(values) {
   const R = FIELD_ROLES;
-  return sha256Hex_([R.crm, R.type, R.startDate, R.endDate, R.fullDay, R.startTime, R.endTime]
-    .map(function (id) { return String(values[id] == null ? '' : values[id]).toLowerCase(); }).join('|')).slice(0, 40);
+  return sha256Hex_([R.name, R.type, R.startDate, R.endDate, R.fullDay, R.startTime, R.endTime]
+    .map(function (id) { return id === R.name ? normalizeKey_(values[id]) : String(values[id] == null ? '' : values[id]).toLowerCase(); })
+    .join('|')).slice(0, 40);
 }
 
 // =============================================================================
@@ -639,8 +626,8 @@ function submitResponse_(payload) {
 
   const settings = getSettings_();
   const values = validateResponse_(payload.data, settings);
-  enforceRateLimit_('submit:' + values[FIELD_ROLES.crm], APP.SUBMIT_LIMIT_PER_HOUR, 3600,
-    'Muitas respostas enviadas para este CRM. Aguarde alguns minutos.');
+  enforceRateLimit_('submit:' + normalizeKey_(values[FIELD_ROLES.name]), APP.SUBMIT_LIMIT_PER_HOUR, 3600,
+    'Muitas respostas enviadas por este médico. Aguarde alguns minutos.');
 
   const result = withLock_(function () { return saveResponse_(values, submissionId); });
   if (!result.alreadyRegistered) refreshDashboardSafe_();
@@ -705,14 +692,14 @@ const DASH = Object.freeze({
 const DASH_KPIS = [
   { key: 'total', label: 'Total de respostas' },
   { key: 'doctors', label: 'Médicos que responderam' },
-  { key: 'upcoming30', label: 'Bloqueios nos próximos 30 dias' },
-  { key: 'blockedDays', label: 'Dias de agenda bloqueados' }
+  { key: 'upcoming30', label: 'Nos próximos 30 dias' },
+  { key: 'blockedDays', label: 'Total de dias de agenda' }
 ];
 
 const DASH_CHARTS = [
   { key: 'byMonth', title: 'Respostas por mês (últimos 12 meses)', header: ['Mês', 'Respostas'], type: 'COLUMN' },
   { key: 'bySpecialty', title: 'Respostas por especialidade', header: ['Especialidade', 'Respostas'], type: 'BAR' },
-  { key: 'byReason', title: 'Motivos de bloqueio', header: ['Motivo', 'Respostas'], type: 'BAR' },
+  { key: 'byReason', title: 'Motivos do desbloqueio', header: ['Motivo', 'Respostas'], type: 'BAR' },
   { key: 'byType', title: 'Tipo de atendimento', header: ['Tipo', 'Respostas'], type: 'BAR' }
 ];
 
@@ -754,12 +741,12 @@ function computeDashboard_(responses) {
         start: s, name: v[R.name] || '', specialty: v[R.specialty] || '',
         period: s === e ? isoToBR_(s) : isoToBR_(s) + ' a ' + isoToBR_(e),
         hours: v[R.fullDay] === 'Sim' ? 'Dia inteiro' : (v[R.startTime] ? v[R.startTime] + '–' + v[R.endTime] : ''),
-        type: v[R.type] || '', reason: v[R.reason] || ''
+        type: v[R.type] || '', reason: v[R.reason] === 'Outro' && v[R.otherReason] ? 'Outro: ' + v[R.otherReason] : (v[R.reason] || '')
       });
     }
-    const crm = v[R.crm];
-    if (crm) {
-      const d = doctors[crm] || (doctors[crm] = { name: v[R.name] || '', crm: crm, specialty: v[R.specialty] || '', total: 0, days: 0 });
+    const key = normalizeKey_(v[R.name]);
+    if (key) {
+      const d = doctors[key] || (doctors[key] = { name: v[R.name] || '', specialty: v[R.specialty] || '', total: 0, days: 0 });
       d.total++;
       d.days += days;
     }
@@ -827,7 +814,7 @@ function renderDashboardSheet_(dash) {
 
   // Título
   sheet.getRange(1, 2, 2, W).clearContent();
-  sheet.getRange(1, 2).setValue('Dashboard · ' + settings.NOME_CLINICA + ' · Bloqueios de agenda')
+  sheet.getRange(1, 2).setValue('Dashboard · ' + settings.NOME_CLINICA + ' · Desbloqueios de agenda')
     .setFontSize(18).setFontWeight('bold').setFontColor(brand);
   sheet.getRange(2, 2).setValue('Atualizado automaticamente em ' + dash.generatedAt +
     '. Esta aba é gerada pelo sistema a partir da aba "Respostas": não edite manualmente.')
@@ -863,13 +850,13 @@ function renderDashboardSheet_(dash) {
     body.setFontColor(ink).setBorder(true, true, true, true, false, true, line, SpreadsheetApp.BorderStyle.SOLID);
   };
   // Colunas vazias ('') dão espaço para textos longos ocuparem a célula ao lado.
-  writeTable(DASH.UPCOMING_ROW, 'Próximos bloqueios',
+  writeTable(DASH.UPCOMING_ROW, 'Próximos desbloqueios',
     ['Médico', '', 'Especialidade', '', 'Período', '', 'Horário', 'Tipo', 'Motivo', '', ''],
     dash.upcoming.map(function (u) { return [u.name, '', u.specialty, '', u.period, '', u.hours, u.type, u.reason, '', '']; }),
-    'Nenhum bloqueio futuro.');
+    'Nenhum desbloqueio futuro.');
   writeTable(DASH.DOCTORS_ROW, 'Médicos com mais respostas',
-    ['Médico', '', '', 'CRM', 'Especialidade', '', '', 'Respostas', 'Dias bloqueados'],
-    dash.topDoctors.map(function (d) { return [d.name, '', '', d.crm, d.specialty, '', '', d.total, d.days]; }),
+    ['Médico', '', '', 'Especialidade', '', '', 'Respostas', 'Dias'],
+    dash.topDoctors.map(function (d) { return [d.name, '', '', d.specialty, '', '', d.total, d.days]; }),
     'Nenhuma resposta recebida ainda.');
 
   // Dados dos gráficos (também servem como tabela de leitura)
@@ -1047,6 +1034,12 @@ function safeJson_(obj) {
   return JSON.stringify(obj)
     .replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
     .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+}
+
+/** Chave sem acentos/maiúsculas/títulos (ex.: "Dra. Maria" = "maria"). */
+function normalizeKey_(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/\b(dr|dra|doutor|doutora)\b\.?/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function uniq_(arr) {

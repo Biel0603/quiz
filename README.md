@@ -1,6 +1,6 @@
-# Clínica Gastruns · Bloqueio de Agenda
+# Clínica Gastruns · Desbloqueio de Agenda Médica
 
-Formulário para os médicos informarem os dias e horários em que **não poderão atender** (consultas e/ou exames).
+Formulário de **Solicitação de Desbloqueio de Agenda Médica**, no mesmo modelo do papel da clínica: o médico informa quem é, se o desbloqueio é de consulta, exame ou os dois, os dias e o motivo.
 
 ```
 Médico preenche o formulário  →  resposta cai na planilha  →  dashboard se atualiza sozinho
@@ -32,9 +32,9 @@ O sistema cria estas abas automaticamente:
 | **Configurações** | Nome da clínica, logomarca, motivos, rodapé etc. Não precisa mexer no código |
 
 **O dashboard traz:**
-- **Indicadores:** total de respostas, médicos que responderam, bloqueios nos próximos 30 dias e dias de agenda bloqueados.
+- **Indicadores:** total de respostas, médicos que responderam, desbloqueios nos próximos 30 dias e total de dias de agenda.
 - **Gráficos:** respostas por mês (últimos 12 meses), por especialidade, por motivo e por tipo de atendimento.
-- **Tabelas:** próximos bloqueios (por data) e médicos com mais respostas.
+- **Tabelas:** próximos desbloqueios (por data) e médicos com mais respostas.
 
 Se você apagar ou corrigir linhas na aba *Respostas*, use **🩺 Gastruns > Atualizar dashboard** para recalcular.
 
@@ -85,7 +85,7 @@ O menu **🩺 Gastruns > Exibir link do formulário** mostra esse link a qualque
 | `NOME_CLINICA` | Já vem como **Clínica Gastruns** |
 | `SUBTITULO` | Texto abaixo do nome |
 | `LOGO_URL` | Link público da logomarca. No Google Drive: compartilhe como "Qualquer pessoa com o link" e use `https://drive.google.com/thumbnail?id=ID_DO_ARQUIVO&sz=w400` |
-| `MOTIVOS` | Opções do campo Motivo, separadas por `;` |
+| `MOTIVOS` | Opções do motivo, separadas por `;`. Já vêm as do modelo oficial; mantenha `Outro` para o campo de texto aparecer |
 | `ANTECEDENCIA_MINIMA_DIAS` | 0 = permite a partir de hoje |
 | `PERIODO_MAXIMO_DIAS` | Máximo de dias numa única resposta |
 | `TELEFONE_CONTATO_SETOR` / `MENSAGEM_RODAPE` | Texto do rodapé do formulário |
@@ -95,22 +95,28 @@ As mudanças valem na próxima vez que o formulário for aberto, sem republicar.
 ## 4. Como funciona para o médico
 
 1. Abre o link, sem login.
-2. Preenche **nome, CRM, especialidade, telefone, e-mail, tipo de atendimento, datas, horários (ou "dia inteiro"), previsão de retorno, motivo e observações**. Erros aparecem na hora, em vermelho.
+2. Preenche:
+   - **Nome do médico** e **especialidade**;
+   - **consulta, exame ou consulta e exame**;
+   - **data de início** e **data de término**. "Dia inteiro" já vem marcado; desmarcando, aparecem os horários;
+   - **motivo do desbloqueio**: Férias / Recesso · Congresso / Curso / Evento Científico · Compromisso Pessoal / Saúde · Reunião Clínica / Administrativa · Outro. Em "Outro", aparece um campo para escrever qual.
+
+   Erros aparecem na hora, em vermelho. A **data da solicitação** é preenchida automaticamente.
 3. Clica em **Enviar** e vê **"Resposta enviada com sucesso!"**, com um botão para enviar outra.
-4. Opcionalmente, marca **"Lembrar meus dados"** para não redigitar nome, CRM etc. na próxima vez. Os dados ficam guardados só no aparelho dele.
+4. Opcionalmente, marca **"Lembrar meu nome e especialidade"**. Esses dados ficam guardados só no aparelho dele.
 
 ## 5. Segurança e LGPD
 
 - **Validação no servidor:** todos os campos são conferidos de novo no `Code.gs` antes de gravar.
-- **Sem duplicidade:** clique duplo ou reenvio não geram outra linha. Uma resposta com os mesmos dados (CRM, tipo, datas e horários) recebe o aviso "você já enviou".
+- **Sem duplicidade:** clique duplo ou reenvio não geram outra linha. Uma resposta com os mesmos dados (médico, tipo, datas e horários) recebe o aviso "você já enviou". O nome é comparado sem acentos e sem "Dr./Dra.".
 - **Proteção da planilha:**
   - os médicos não têm acesso à planilha, só ao formulário;
   - a aba Dashboard só pode ser editada pelo dono;
   - a aba Respostas pede confirmação antes de qualquer edição manual;
   - textos que começam com `=` nunca viram fórmula.
-- **Abuso:** há uma armadilha anti-robô e um limite de 10 respostas por CRM por hora.
+- **Abuso:** há uma armadilha anti-robô e um limite de 10 respostas por médico por hora.
 - **Sem credenciais no navegador:** a página só recebe o nome da clínica, a lista de opções e as regras de validação.
-- **LGPD:** só são coletados dados profissionais do médico. O formulário avisa para não informar dados de pacientes nem de saúde.
+- **LGPD:** só são coletados o nome e a especialidade do médico, além dos dias e do motivo. O formulário avisa para não informar dados de pacientes nem de saúde.
 
 ## 6. Ajustar o questionário
 

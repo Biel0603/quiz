@@ -178,6 +178,9 @@ p { margin: 0; }
 /* Opções em formato de "cartões" (radio) */
 .choice-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .choice { position: relative; }
+.choice-list { grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 640px) { .choice-list { grid-template-columns: 1fr 1fr; } }
+.choice-list .choice > span { justify-content: flex-start; min-height: 46px; text-align: left; }
 .choice input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
 .choice > span {
   display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -329,9 +332,9 @@ p { margin: 0; }
       <div class="card intro">
         <div class="card-icon"><span class="icon">event_busy</span></div>
         <div>
-          <h1 id="form-title">Solicitação de bloqueio de agenda</h1>
-          <p>Informe com antecedência os dias e horários em que não poderá realizar consultas ou exames.
-            Leva cerca de 2 minutos. Campos com <span style="color:var(--danger);font-weight:700">*</span> são obrigatórios.</p>
+          <h1 id="form-title">Solicitação de desbloqueio de agenda médica</h1>
+          <p>Informe os dias em que não poderá realizar consultas e/ou exames e o motivo.
+            Leva menos de 1 minuto. Campos com <span style="color:var(--danger);font-weight:700">*</span> são obrigatórios.</p>
         </div>
       </div>
 
@@ -349,18 +352,18 @@ p { margin: 0; }
             <div class="card-icon"><span class="icon">send</span></div>
             <div>
               <div class="card-title">Enviar resposta</div>
-              <div class="card-desc">Sua resposta será registrada para o setor de agendamento.</div>
+              <div class="card-desc">A data da solicitação é registrada automaticamente.</div>
             </div>
           </div>
 
           <div class="timestamp">
             <span class="icon">schedule</span>
-            <span>Data e horário da resposta (automático): <strong id="live-clock">—</strong></span>
+            <span>Data da solicitação (automática): <strong id="live-clock">—</strong></span>
           </div>
 
           <label class="checkbox-line mt-2">
             <input type="checkbox" id="remember-me">
-            <span>Lembrar meus dados profissionais (nome, CRM, especialidade, telefone e e-mail) <b>somente neste dispositivo</b>.</span>
+            <span>Lembrar meu nome e especialidade <b>somente neste dispositivo</b>.</span>
           </label>
 
           <div class="notice warning mt-2">
@@ -543,7 +546,9 @@ p { margin: 0; }
       var v = values[cond.field];
       return Array.isArray(cond.equals) ? cond.equals.indexOf(v) !== -1 : v === cond.equals;
     },
-    hidden: function (f, values) { return Schema.conditionMet(f.hideWhen, values); },
+    hidden: function (f, values) {
+      return Schema.conditionMet(f.hideWhen, values) || (!!f.showWhen && !Schema.conditionMet(f.showWhen, values));
+    },
     required: function (f, values) {
       if (Schema.hidden(f, values)) return false;
       return f.required === true || Schema.conditionMet(f.requiredWhen, values);
@@ -599,8 +604,6 @@ p { margin: 0; }
         if (st && et && et <= st) errors[R.endTime] = 'O horário final deve ser posterior ao horário inicial.';
         if (start === today && et && !errors[R.endTime] && et <= U.nowHM()) errors[R.endTime] = 'Este horário de hoje já passou.';
       }
-      var ret = values[R.returnDate];
-      if (ret && end && ret < end) errors[R.returnDate] = 'A previsão de retorno não pode ser anterior à data final do bloqueio.';
       return errors;
     },
     validateAll: function (values) {
@@ -679,7 +682,7 @@ p { margin: 0; }
           break;
         case 'radio':
           label = '<div class="field-label" id="lbl-' + f.id + '">' + U.esc(f.label) + '<span class="req-mark" aria-hidden="true">*</span></div>';
-          control = '<div class="choice-group" role="radiogroup" aria-labelledby="lbl-' + f.id + '" aria-describedby="' + describedBy + '">' +
+          control = '<div class="choice-group' + ((f.options || []).some(function (o) { return !o.icon; }) ? ' choice-list' : '') + '" role="radiogroup" aria-labelledby="lbl-' + f.id + '" aria-describedby="' + describedBy + '">' +
             (f.options || []).map(function (o, i) {
               return '<label class="choice"><input type="radio" name="' + U.esc(f.id) + '" value="' + U.esc(o.value) + '"' + (i === 0 ? ' id="' + id + '"' : '') + '>' +
                 '<span>' + (o.icon ? U.icon(o.icon) : '') + U.esc(o.label) + '</span></label>';
@@ -687,7 +690,7 @@ p { margin: 0; }
           break;
         case 'checkbox':
           label = '';
-          control = '<label class="switch" for="' + id + '"><input type="checkbox"' + common + '><span class="track"></span>' +
+          control = '<label class="switch" for="' + id + '"><input type="checkbox"' + common + (f.default ? ' checked' : '') + '><span class="track"></span>' +
             '<span class="switch-text">' + U.esc(f.label) + (f.help ? '<small>' + U.esc(f.help) + '</small>' : '') + '</span></label>';
           break;
         case 'textarea':
@@ -765,13 +768,12 @@ p { margin: 0; }
     updateDateLimits: function () {
       var R = Schema.roles, rules = BOOT.rules || {};
       var minStart = U.addDaysISO(U.todayISO(), rules.minAdvanceDays || 0);
-      var start = this.control(R.startDate), end = this.control(R.endDate), ret = this.control(R.returnDate);
+      var start = this.control(R.startDate), end = this.control(R.endDate);
       if (start) start.min = minStart;
       if (end) {
         end.min = (start && start.value) || minStart;
         if (start && start.value && rules.maxRangeDays) end.max = U.addDaysISO(start.value, rules.maxRangeDays - 1); else end.removeAttribute('max');
       }
-      if (ret) ret.min = (end && end.value) || (start && start.value) || minStart;
     },
 
     // ---------- Erros ----------
@@ -830,7 +832,7 @@ p { margin: 0; }
         self.updateDateLimits();
         if (!f) return;
         if (['select', 'radio', 'date', 'time', 'checkbox'].indexOf(f.type) !== -1) self.validateOne(f.id);
-        [R.startDate, R.endDate, R.returnDate, R.startTime, R.endTime, R.notes].forEach(function (id) {
+        [R.startDate, R.endDate, R.startTime, R.endTime, R.otherReason].forEach(function (id) {
           var w = self.form.querySelector('[data-field="' + id + '"]');
           if (id !== f.id && w && w.classList.contains('has-error')) self.validateOne(id);
         });

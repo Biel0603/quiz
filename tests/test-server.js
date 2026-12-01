@@ -15,8 +15,9 @@ ok(headers.join(' | ') === 'Data/Hora da Resposta | Profissional | Especialidade
 ok(env.ss.getSheetByName('Respostas').protections[0].warning === true, 'Respostas: aviso antes de editar manualmente');
 ok(env.ss.getSheetByName('Dashboard').protections[0].editors.length === 1, 'Dashboard: só o proprietário edita');
 const boot = JSON.parse(R('safeJson_(buildBootstrap_(getSettings_()))').replace(/\\u003c/g, '<').replace(/\\u003e/g, '>').replace(/\\u0026/g, '&'));
+ok(boot.clinic.logoUrl.startsWith('data:image/webp;base64,') && boot.clinic.name === 'Clínica Gastrus', 'logomarca da Gastrus embutida e nome Clínica Gastrus');
 ok(boot.fields.find(f => f.id === 'motivo').options.map(o => o.value).join(' ; ') === 'Férias / Recesso ; Congresso / Curso / Evento Científico ; Compromisso Pessoal / Saúde ; Reunião Clínica / Administrativa ; Outro', 'motivos do modelo oficial');
-ok(R('doGet().html').includes('Clínica Gastruns') && R('doGet().html').includes('desbloqueio de agenda'), 'formulário com nome da clínica e título oficial');
+ok(R('doGet().html').includes('Clínica Gastrus') && R('doGet().html').includes('desbloqueio de agenda'), 'formulário com nome da clínica e título oficial');
 
 const today = fmtDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');
 const add = (d) => { const p = today.split('-'); return new Date(Date.UTC(+p[0], +p[1]-1, +p[2]+d)).toISOString().slice(0,10); };

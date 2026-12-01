@@ -1,4 +1,4 @@
-# Clínica Gastruns · Desbloqueio de Agenda Médica
+# Clínica Gastrus · Desbloqueio de Agenda Médica
 
 Formulário de **Solicitação de Desbloqueio de Agenda Médica**, no mesmo modelo do papel da clínica: o médico informa quem é, se o desbloqueio é de consulta, exame ou os dois, os dias e o motivo.
 
@@ -36,7 +36,7 @@ O sistema cria estas abas automaticamente:
 - **Gráficos:** respostas por mês (últimos 12 meses), por especialidade, por motivo e por tipo de atendimento.
 - **Tabelas:** próximos desbloqueios (por data) e médicos com mais respostas.
 
-Se você apagar ou corrigir linhas na aba *Respostas*, use **🩺 Gastruns > Atualizar dashboard** para recalcular.
+Se você apagar ou corrigir linhas na aba *Respostas*, use **🩺 Gastrus > Atualizar dashboard** para recalcular.
 
 ## 3. Instalação rápida (2 arquivos, cerca de 5 minutos)
 
@@ -53,7 +53,7 @@ A pasta **`instalacao-rapida/`** tem o sistema inteiro em só 2 arquivos: `Code.
 ## 3b. Instalação completa (arquivos separados)
 
 ### 3b.1 Criar a planilha e colar os arquivos
-1. Em [sheets.google.com](https://sheets.google.com), com a conta Google da clínica, crie uma planilha em branco. Exemplo de nome: **"Gastruns – Bloqueio de Agenda"**.
+1. Em [sheets.google.com](https://sheets.google.com), com a conta Google da clínica, crie uma planilha em branco. Exemplo de nome: **"Gastrus – Bloqueio de Agenda"**.
 2. Abra **Extensões > Apps Script**.
 3. No arquivo `Código.gs`, apague tudo e cole o conteúdo de `src/Code.gs`.
 4. Em **"+" > HTML**, crie 3 arquivos com **exatamente** estes nomes e cole o conteúdo correspondente: `Index`, `CSS` e `JavaScript`.
@@ -65,7 +65,7 @@ A pasta **`instalacao-rapida/`** tem o sistema inteiro em só 2 arquivos: `Code.
 2. Clique em **Revisar permissões**, escolha a conta e clique em **Permitir**.
    - Se aparecer *"O Google não verificou este app"*, clique em **Avançado > Acessar (não seguro)**. Esse aviso é normal em scripts próprios.
    - Permissões pedidas: **planilhas** (gravar as respostas e montar o dashboard), **menu na planilha** e **seu e-mail** (confirmar que só editores usam o menu).
-3. Volte à planilha e recarregue a página (F5). As abas e o menu **🩺 Gastruns** aparecem.
+3. Volte à planilha e recarregue a página (F5). As abas e o menu **🩺 Gastrus** aparecem.
 
 ### 3b.3 Publicar o formulário
 1. No Apps Script, clique em **Implantar > Nova implantação > (engrenagem) Aplicativo da Web**.
@@ -74,7 +74,7 @@ A pasta **`instalacao-rapida/`** tem o sistema inteiro em só 2 arquivos: `Code.
    - **Quem pode acessar:** **Qualquer pessoa** (os médicos não precisam de conta Google)
 3. Clique em **Implantar** e copie a **URL do app da Web**. Esse é o **link do formulário** que vai para os médicos (por WhatsApp, e-mail ou QR Code).
 
-O menu **🩺 Gastruns > Exibir link do formulário** mostra esse link a qualquer momento.
+O menu **🩺 Gastrus > Exibir link do formulário** mostra esse link a qualquer momento.
 
 **Depois de alterar o código:** **Implantar > Gerenciar implantações > ✏️ > Versão: Nova versão > Implantar**. O link continua o mesmo.
 
@@ -82,9 +82,9 @@ O menu **🩺 Gastruns > Exibir link do formulário** mostra esse link a qualque
 
 | Chave | O que informar |
 |---|---|
-| `NOME_CLINICA` | Já vem como **Clínica Gastruns** |
+| `NOME_CLINICA` | Já vem como **Clínica Gastrus** |
 | `SUBTITULO` | Texto abaixo do nome |
-| `LOGO_URL` | Link público da logomarca. No Google Drive: compartilhe como "Qualquer pessoa com o link" e use `https://drive.google.com/thumbnail?id=ID_DO_ARQUIVO&sz=w400` |
+| `LOGO_URL` | A logomarca da Gastrus já vem embutida; deixe vazio. Para trocar, informe um link público. No Google Drive: compartilhe como "Qualquer pessoa com o link" e use `https://drive.google.com/thumbnail?id=ID_DO_ARQUIVO&sz=w400` |
 | `MOTIVOS` | Opções do motivo, separadas por `;`. Já vêm as do modelo oficial; mantenha `Outro` para o campo de texto aparecer |
 | `ANTECEDENCIA_MINIMA_DIAS` | 0 = permite a partir de hoje |
 | `PERIODO_MAXIMO_DIAS` | Máximo de dias numa única resposta |
@@ -135,7 +135,7 @@ A coluna nova é criada sozinha na aba *Respostas*. Tipos aceitos: `text`, `emai
 |---|---|
 | "Formulário indisponível" | Execute `setup` no editor e confira os nomes dos arquivos (`Index`, `CSS`, `JavaScript`) |
 | Mudança no código não aparece | Publique uma **nova versão** da implantação |
-| Dashboard desatualizado após editar a planilha | **🩺 Gastruns > Atualizar dashboard** |
+| Dashboard desatualizado após editar a planilha | **🩺 Gastrus > Atualizar dashboard** |
 | Logomarca não aparece | A imagem precisa estar pública (https) |
 
 ## 8. Testes (uso técnico)

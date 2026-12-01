@@ -1,6 +1,6 @@
 /**
  * =============================================================================
- *  CLÍNICA GASTRUNS · SOLICITAÇÕES DE BLOQUEIO DE AGENDA
+ *  CLÍNICA GASTRUS · SOLICITAÇÕES DE BLOQUEIO DE AGENDA
  *  Formulário do médico  ->  Google Planilhas  ->  Dashboard
  * =============================================================================
  *  Arquivo: Code.gs (lado servidor)
@@ -135,12 +135,18 @@ const DEFAULT_SPECIALTIES = [
   'Radiologia e Diagnóstico por Imagem', 'Reumatologia', 'Urologia', 'Outra'
 ];
 
+/**
+ * Logomarca padrão (Gastrus Medicina Diagnóstica), embutida no código para
+ * não depender de hospedagem. Para trocar, preencha LOGO_URL na aba Configurações.
+ */
+const LOGO_PADRAO = 'data:image/webp;base64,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';
+
 /** Configurações editáveis na aba "Configurações" (sem mexer no código). */
 const DEFAULT_SETTINGS = [
-  { key: 'NOME_CLINICA', value: 'Clínica Gastruns', description: 'Nome exibido no topo do formulário e no dashboard.' },
-  { key: 'SUBTITULO', value: 'Solicitação de desbloqueio de agenda médica', description: 'Texto exibido abaixo do nome da clínica.' },
+  { key: 'NOME_CLINICA', value: 'Clínica Gastrus', description: 'Nome exibido no topo do formulário e no dashboard.' },
+  { key: 'SUBTITULO', value: 'Medicina Diagnóstica', description: 'Texto exibido abaixo do nome da clínica.' },
   { key: 'LOGO_URL', value: '',
-    description: 'URL pública da logomarca. Imagem no Google Drive: compartilhe como "Qualquer pessoa com o link" e use https://drive.google.com/thumbnail?id=ID_DO_ARQUIVO&sz=w400' },
+    description: '(Opcional) Deixe vazio para usar a logomarca da Gastrus já embutida. Para trocar, informe a URL pública de outra imagem. Imagem no Google Drive: compartilhe como "Qualquer pessoa com o link" e use https://drive.google.com/thumbnail?id=ID_DO_ARQUIVO&sz=w400' },
   { key: 'MOTIVOS', value: 'Férias / Recesso;Congresso / Curso / Evento Científico;Compromisso Pessoal / Saúde;Reunião Clínica / Administrativa;Outro',
     description: 'Opções do campo "Motivo", separadas por ponto e vírgula. Mantenha "Outro" para exigir detalhamento.' },
   { key: 'ANTECEDENCIA_MINIMA_DIAS', value: '0', description: 'Dias mínimos de antecedência para a data inicial (0 = a partir de hoje).' },
@@ -186,7 +192,7 @@ function buildBootstrap_(settings) {
     clinic: {
       name: settings.NOME_CLINICA,
       subtitle: settings.SUBTITULO,
-      logoUrl: /^https:\/\//i.test(settings.LOGO_URL) ? settings.LOGO_URL : '',
+      logoUrl: /^https:\/\//i.test(settings.LOGO_URL) ? settings.LOGO_URL : LOGO_PADRAO,
       footer: settings.MENSAGEM_RODAPE,
       phone: settings.TELEFONE_CONTATO_SETOR
     },
@@ -330,7 +336,7 @@ function protectSheet_(sheet, warningOnly) {
 function onOpen() {
   try {
     SpreadsheetApp.getUi()
-      .createMenu('🩺 Gastruns')
+      .createMenu('🩺 Gastrus')
       .addItem('Atualizar dashboard', 'menuRefreshDashboard')
       .addItem('Exibir link do formulário', 'menuShowLink')
       .addSeparator()
@@ -341,7 +347,7 @@ function onOpen() {
 
 function menuSetup() {
   const ui = SpreadsheetApp.getUi();
-  try { ui.alert('Gastruns', setup(), ui.ButtonSet.OK); } catch (e) { ui.alert('Erro', String(e.message || e), ui.ButtonSet.OK); }
+  try { ui.alert('Gastrus', setup(), ui.ButtonSet.OK); } catch (e) { ui.alert('Erro', String(e.message || e), ui.ButtonSet.OK); }
 }
 
 function menuRefreshDashboard() {
@@ -349,7 +355,7 @@ function menuRefreshDashboard() {
   renderDashboardSheet_(computeDashboard_(readAllResponses_()));
   const ss = getSpreadsheet_();
   ss.setActiveSheet(ss.getSheetByName(SHEETS.DASHBOARD));
-  ss.toast('Dashboard atualizado.', 'Gastruns', 4);
+  ss.toast('Dashboard atualizado.', 'Gastrus', 4);
 }
 
 function menuShowLink() {
@@ -461,7 +467,7 @@ function getSettings_() {
   } catch (e) {
     console.warn('Configurações indisponíveis, usando padrões: ' + e);
   }
-  if (!result.NOME_CLINICA) result.NOME_CLINICA = 'Clínica Gastruns';
+  if (!result.NOME_CLINICA) result.NOME_CLINICA = 'Clínica Gastrus';
   return (SETTINGS_MEMO_ = result);
 }
 
@@ -674,7 +680,7 @@ function saveResponse_(values, submissionId) {
 // 8. DASHBOARD (aba "Dashboard")
 // =============================================================================
 // Atualizado automaticamente a cada nova resposta. Também pelo menu
-// "🩺 Gastruns > Atualizar dashboard" (útil após editar a aba Respostas).
+// "🩺 Gastrus > Atualizar dashboard" (útil após editar a aba Respostas).
 
 const DASH = Object.freeze({
   CHART_COLOR: '#5a9e32',   // verde (contraste 3,3:1 com o fundo branco)

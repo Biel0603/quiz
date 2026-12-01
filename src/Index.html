@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=block">
   <?!= include('CSS'); ?>
 </head>
-<body class="form-body" data-page="form">
+<body class="form-body">
 
   <!-- Cabeçalho com espaço para a logomarca -->
   <header class="app-header">
@@ -35,11 +35,6 @@
           <h1 id="form-title">Solicitação de bloqueio de agenda</h1>
           <p>Informe com antecedência os dias e horários em que não poderá realizar consultas ou exames.
             Leva cerca de 2 minutos. Campos com <span style="color:var(--danger);font-weight:700">*</span> são obrigatórios.</p>
-          <div class="intro-links">
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-check-status">
-              <span class="icon">manage_search</span> Consultar andamento de protocolo
-            </button>
-          </div>
         </div>
       </div>
 
@@ -56,14 +51,14 @@
           <div class="card-header">
             <div class="card-icon"><span class="icon">send</span></div>
             <div>
-              <div class="card-title">Envio da solicitação</div>
-              <div class="card-desc">Escolha como deseja encaminhar ao setor responsável. A solicitação é registrada em ambos os casos.</div>
+              <div class="card-title">Enviar resposta</div>
+              <div class="card-desc">Sua resposta será registrada para o setor de agendamento.</div>
             </div>
           </div>
 
           <div class="timestamp">
             <span class="icon">schedule</span>
-            <span>Data e horário da solicitação (automático): <strong id="live-clock">—</strong></span>
+            <span>Data e horário da resposta (automático): <strong id="live-clock">—</strong></span>
           </div>
 
           <label class="checkbox-line mt-2">
@@ -73,25 +68,29 @@
 
           <div class="notice warning mt-2">
             <span class="icon">shield_person</span>
-            <span><b>Privacidade (LGPD):</b> não informe nomes, documentos ou dados de pacientes, nem detalhes sobre a sua saúde.
-              O registro da solicitação <b>não</b> significa aprovação automática do bloqueio.</span>
+            <span><b>Privacidade (LGPD):</b> não informe nomes, documentos ou dados de pacientes, nem detalhes sobre a sua saúde.</span>
           </div>
 
           <div class="submit-actions">
-            <button type="button" class="btn btn-whatsapp btn-lg" id="btn-whatsapp" data-channel="whatsapp">
-              <span class="icon">chat</span> Enviar por WhatsApp
-            </button>
-            <button type="button" class="btn btn-primary btn-lg" id="btn-email" data-channel="email">
-              <span class="icon">mail</span> Enviar por e-mail
+            <button type="submit" class="btn btn-primary btn-lg" id="btn-submit">
+              <span class="icon">send</span> Enviar
             </button>
           </div>
-          <p class="channel-hint" id="channel-hint"></p>
         </div>
       </form>
     </section>
 
-    <!-- ============================ CONFIRMAÇÃO ============================ -->
-    <section id="view-confirmation" hidden aria-live="polite"></section>
+    <!-- ============================ SUCESSO ============================ -->
+    <section id="view-success" hidden aria-live="polite">
+      <div class="card success-hero">
+        <div class="success-icon"><span class="icon fill">check_circle</span></div>
+        <h2>Resposta enviada com sucesso!</h2>
+        <p>Obrigado. Suas informações foram registradas.</p>
+        <div class="result-actions">
+          <button type="button" class="btn btn-primary" id="btn-new"><span class="icon">add</span> Enviar outra resposta</button>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="app-footer" id="app-footer"></footer>
@@ -101,7 +100,6 @@
     <div class="loader-box"><div class="spinner"></div><div class="loader-text" id="loader-text">Carregando...</div></div>
   </div>
   <div class="toasts" id="toasts" aria-live="polite"></div>
-  <div id="modal-root"></div>
 
   <script>window.BOOT = <?!= bootstrap ?>;</script>
   <?!= include('JavaScript'); ?>

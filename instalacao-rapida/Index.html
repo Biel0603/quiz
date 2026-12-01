@@ -262,6 +262,8 @@ p { margin: 0; }
 /* ---------------------------------------------------------------- Rodapé */
 .app-footer { text-align: center; color: var(--gray-500); font-size: 12.5px; padding: 18px 16px 28px; }
 .app-footer .icon { font-size: 16px; }
+.footer-link { display: inline-flex; align-items: center; gap: 6px; color: var(--primary-700); text-decoration: none; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--gray-200); background: #fff; }
+.footer-link:hover { border-color: var(--primary); background: var(--primary-50); }
 
 /* ---------------------------------------------------------------- Carregando */
 .loader {
@@ -304,6 +306,11 @@ p { margin: 0; }
 
 /* ---------------------------------------------------------------- Dashboard */
 body.is-dashboard .container, body.is-dashboard .header-inner { max-width: 1200px; }
+/* Dashboard aberto dentro da planilha (janela do menu Gastrus) */
+body.is-embedded .app-header { padding: 12px 16px 56px; }
+body.is-embedded .brand-logo { width: 56px; height: 56px; }
+body.is-embedded .container { padding-bottom: 16px; }
+body.is-embedded .app-footer { display: none; }
 .dash-login { max-width: 460px; margin-left: auto; margin-right: auto; }
 .dash-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; background: #fff; border: 1px solid var(--gray-200); border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 18px 22px; margin-bottom: 16px; }
 .dash-title { font-size: 21px; font-weight: 750; color: var(--primary-900); letter-spacing: -.01em; }
@@ -731,7 +738,11 @@ body.is-dashboard .container, body.is-dashboard .header-inner { max-width: 1200p
     U.$('#brand-sub').textContent = c.subtitle || '';
     U.$('#app-footer').innerHTML = U.esc(c.footer || '') +
       (c.phone ? ' · ' + U.icon('call') + ' ' + U.esc(c.phone) : '') +
-      '<div class="mt-1">' + U.icon('lock') + ' Dados tratados conforme a LGPD, apenas para a gestão de agendas.</div>';
+      '<div class="mt-1">' + U.icon('lock') + ' Dados tratados conforme a LGPD, apenas para a gestão de agendas.</div>' +
+      (BOOT.appUrl
+        ? '<div class="mt-2"><a class="footer-link" target="_top" href="' + U.esc(BOOT.appUrl + (BOOT.page === 'dashboard' ? '' : '?d')) + '">' +
+          U.icon(BOOT.page === 'dashboard' ? 'edit_note' : 'monitoring') + (BOOT.page === 'dashboard' ? ' Ir para o formulário' : ' Área do setor (dashboard)') + '</a></div>'
+        : '');
   }
 
   // ===========================================================================
@@ -1037,9 +1048,14 @@ body.is-dashboard .container, body.is-dashboard .header-inner { max-width: 1200p
       clear: function () { try { sessionStorage.removeItem(Dash.KEY); } catch (e) { /* ignora */ } }
     },
 
-    init: function () {
+    embedded: false,
+
+    /** embedded = aberto pelo menu da planilha: não pede senha. */
+    init: function (embedded) {
       var self = this;
+      this.embedded = !!embedded;
       document.body.classList.add('is-dashboard');
+      if (this.embedded) document.body.classList.add('is-embedded');
       renderBrand();
       U.$('#brand-sub').textContent = 'Dashboard de desbloqueios de agenda';
       U.$('#view-form').hidden = true;
@@ -1053,6 +1069,7 @@ body.is-dashboard .container, body.is-dashboard .header-inner { max-width: 1200p
       });
       U.$('#dash-refresh').addEventListener('click', function () { self.load(self.password, this); });
       U.$('#dash-logout').addEventListener('click', function () { self.logout(); });
+      if (this.embedded) { U.$('#dash-login').hidden = true; U.$('#dash-logout').hidden = true; this.load(''); return; }
       var saved = this.session.get();
       if (saved) this.load(saved); else setTimeout(function () { U.$('#dash-pass').focus(); }, 50);
     },
@@ -1064,13 +1081,17 @@ body.is-dashboard .container, body.is-dashboard .header-inner { max-width: 1200p
       U.$('#dash-error').hidden = !msg;
     },
 
+    fetch: function (pass) {
+      return this.embedded ? callServer('getDashboardEditor') : callServer('getDashboard', pass);
+    },
+
     load: function (pass, btn) {
       var self = this;
       if (btn) btn.disabled = true;
       UI.loader(true, 'Carregando dashboard...');
-      callServer('getDashboard', pass).then(function (data) {
+      this.fetch(pass).then(function (data) {
         self.password = pass;
-        self.session.set(pass);
+        if (!self.embedded) self.session.set(pass);
         U.$('#dash-pass').value = '';
         U.$('#dash-error').hidden = true;
         U.$('#dash-login').hidden = true;
@@ -1079,6 +1100,7 @@ body.is-dashboard .container, body.is-dashboard .header-inner { max-width: 1200p
         clearInterval(self.timer);
         self.timer = setInterval(function () { self.silentRefresh(); }, 120000);
       }).catch(function (err) {
+        if (self.embedded) { UI.toast('error', 'Não foi possível carregar o dashboard', (err && err.message) || ''); return; }
         self.session.clear();
         self.showLoginError((err && err.message) || 'Não foi possível abrir o dashboard.');
       }).then(function () {
@@ -1089,8 +1111,8 @@ body.is-dashboard .container, body.is-dashboard .header-inner { max-width: 1200p
 
     silentRefresh: function () {
       var self = this;
-      if (document.hidden || !this.password) return;
-      callServer('getDashboard', this.password).then(function (d) { self.render(d); }).catch(function () { /* tenta de novo depois */ });
+      if (document.hidden || (!this.embedded && !this.password)) return;
+      this.fetch(this.password).then(function (d) { self.render(d); }).catch(function () { /* tenta de novo depois */ });
     },
 
     logout: function () {
@@ -1201,7 +1223,9 @@ body.is-dashboard .container, body.is-dashboard .header-inner { max-width: 1200p
   // ===========================================================================
   function start() {
     try {
-      if (BOOT.page === 'dashboard') Dash.init(); else Form.init();
+      if (BOOT.page === 'dashboard') Dash.init(false);
+      else if (BOOT.page === 'dashboard-sheet') Dash.init(true);
+      else Form.init();
     } catch (e) {
       console.error(e);
       UI.toast('error', 'Erro ao carregar o formulário', 'Recarregue a página. Se o problema persistir, contate o setor de agendamento.');

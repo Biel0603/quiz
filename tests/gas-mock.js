@@ -126,7 +126,7 @@ function createEnv(opts) {
     console,
     Charts: { ChartType: { BAR: 'BAR', COLUMN: 'COLUMN' } },
     SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: () => ss, flush: () => {}, ProtectionType: { SHEET: 'SHEET' }, BorderStyle: { SOLID: 'SOLID' },
-      getUi: () => { throw new Error('sem UI'); } },
+      getUi: () => { if (!state.activeUser) throw new Error('sem UI'); return { showModalDialog: (h, title) => { state.dialog = { html: h.html || h.getContent(), title, w: h.w, h: h.h }; }, alert: () => {}, ButtonSet: { OK: 'OK' } }; } },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: k => (k in state.props ? state.props[k] : null), setProperty: (k, v) => { state.props[k] = String(v); },
       deleteProperty: k => { delete state.props[k]; }, getProperties: () => Object.assign({}, state.props) }) },
@@ -156,7 +156,7 @@ function createEnv(opts) {
           const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
           const out = src.replace(/<\?!=\s*([\s\S]*?)\s*;?\s*\?>/g, (m, expr) => String(vm.runInContext(expr, context)))
             .replace(/<\?=\s*([\s\S]*?)\s*;?\s*\?>/g, (m, expr) => esc(vm.runInContext(expr, context)));
-          const o = { html: out, setTitle() { return o; }, addMetaTag() { return o; }, setXFrameOptionsMode() { return o; }, getContent: () => out };
+          const o = { html: out, setTitle() { return o; }, addMetaTag() { return o; }, setXFrameOptionsMode() { return o; }, setWidth(w) { o.w = w; return o; }, setHeight(h) { o.h = h; return o; }, getContent: () => out };
           return o;
         } };
         return new Proxy(t, { set(target, k, v) { context[k] = v; return true; }, get(target, k) { return target[k]; } });

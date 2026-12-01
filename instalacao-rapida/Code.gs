@@ -13,7 +13,7 @@
  *    5. Configurações (aba "Configurações")
  *    6. Validação dos dados (servidor)
  *    7. Recebimento das respostas (chamado pelo formulário)
- *    8. Dashboard no site (?page=dashboard, protegido por senha)
+ *    8. Dashboard: no menu da planilha (sem senha) e no site (?page=dashboard, com senha)
  *    9. Utilitários
  *
  *  Segurança: só funções SEM "_" no final podem ser chamadas pelo navegador.
@@ -153,7 +153,7 @@ const DEFAULT_SETTINGS = [
   { key: 'TELEFONE_CONTATO_SETOR', value: '', description: '(Opcional) Telefone exibido no rodapé para dúvidas.' },
   { key: 'MENSAGEM_RODAPE', value: 'Dúvidas? Entre em contato com o setor de agendamento.', description: 'Texto do rodapé do formulário.' },
   { key: 'SENHA_DASHBOARD', value: '',
-    description: 'Senha para abrir o dashboard no site (link do formulário + ?page=dashboard). É criada automaticamente; troque quando quiser. Deixe vazio para desativar o dashboard.' }
+    description: 'Senha para abrir o dashboard no site (link do formulário + ?d, ou botão "Área do setor" no rodapé). É criada automaticamente; troque quando quiser. Deixe vazio para desativar o dashboard.' }
 ];
 
 // =============================================================================
@@ -161,13 +161,13 @@ const DEFAULT_SETTINGS = [
 // =============================================================================
 
 /**
- *   /exec                 -> formulário dos médicos
- *   /exec?page=dashboard  -> dashboard (pede a senha SENHA_DASHBOARD)
+ *   /exec                         -> formulário dos médicos
+ *   /exec?d  (ou ?page=dashboard) -> dashboard (pede a senha SENHA_DASHBOARD)
  */
 function doGet(e) {
   try {
     ensureStructure_();
-    const page = String((e && e.parameter && e.parameter.page) || '').toLowerCase() === 'dashboard' ? 'dashboard' : 'form';
+    const page = isDashboardRequest_(e) ? 'dashboard' : 'form';
     const settings = getSettings_();
     const template = HtmlService.createTemplateFromFile('Index');
     template.bootstrap = safeJson_(buildBootstrap_(settings, page));
@@ -186,6 +186,19 @@ function doGet(e) {
   }
 }
 
+/** Aceita ?d, ?dash, ?dashboard ou ?page=dashboard. */
+function isDashboardRequest_(e) {
+  const p = (e && e.parameter) || {};
+  if (String(p.page || '').toLowerCase() === 'dashboard') return true;
+  return ['d', 'dash', 'dashboard'].some(function (k) { return Object.prototype.hasOwnProperty.call(p, k); }) ||
+    /^(d|dash|dashboard)(=|&|$)/i.test(String((e && e.queryString) || ''));
+}
+
+/** Endereço publicado do app (vazio se ainda não implantado). */
+function appUrl_() {
+  try { return ScriptApp.getService().getUrl() || ''; } catch (err) { return ''; }
+}
+
 /** Inclui os arquivos parciais (somente os permitidos). */
 function include(filename) {
   if (['CSS', 'JavaScript'].indexOf(filename) === -1) throw new Error('Arquivo não permitido.');
@@ -196,6 +209,7 @@ function buildBootstrap_(settings, page) {
   return {
     version: APP.VERSION,
     page: page || 'form',
+    appUrl: appUrl_(),
     clinic: {
       name: settings.NOME_CLINICA,
       subtitle: settings.SUBTITULO,
@@ -358,6 +372,8 @@ function onOpen() {
   try {
     SpreadsheetApp.getUi()
       .createMenu('🩺 Gastrus')
+      .addItem('📊 Abrir dashboard', 'menuOpenDashboard')
+      .addSeparator()
       .addItem('Links e senha do dashboard', 'menuShowLink')
       .addItem('Abrir configurações', 'menuOpenSettings')
       .addSeparator()
@@ -369,6 +385,17 @@ function onOpen() {
 function menuSetup() {
   const ui = SpreadsheetApp.getUi();
   try { ui.alert('Gastrus', setup(), ui.ButtonSet.OK); } catch (e) { ui.alert('Erro', String(e.message || e), ui.ButtonSet.OK); }
+}
+
+/** Abre o dashboard numa janela dentro da própria planilha (sem link e sem senha). */
+function menuOpenDashboard() {
+  requireSpreadsheetEditor_();
+  const settings = getSettings_();
+  const template = HtmlService.createTemplateFromFile('Index');
+  template.bootstrap = safeJson_(buildBootstrap_(settings, 'dashboard-sheet'));
+  template.clinicName = settings.NOME_CLINICA;
+  const html = template.evaluate().setWidth(1180).setHeight(780);
+  SpreadsheetApp.getUi().showModalDialog(html, 'Dashboard · ' + settings.NOME_CLINICA);
 }
 
 function menuOpenSettings() {
@@ -390,10 +417,11 @@ function menuShowLink() {
     return;
   }
   const password = getSettings_().SENHA_DASHBOARD;
-  const dashUrl = url + '?page=dashboard';
+  const dashUrl = url + '?d';
   const html = '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6">' +
     '<p><b>Formulário (enviar aos médicos):</b><br><a href="' + escapeHtml_(url) + '" target="_blank">' + escapeHtml_(url) + '</a></p>' +
-    '<p><b>Dashboard (somente para o setor):</b><br><a href="' + escapeHtml_(dashUrl) + '" target="_blank">' + escapeHtml_(dashUrl) + '</a></p>' +
+    '<p><b>Dashboard (somente para o setor):</b><br><a href="' + escapeHtml_(dashUrl) + '" target="_blank">' + escapeHtml_(dashUrl) + '</a>' +
+    '<br><span style="color:#666;font-size:12px">Ou abra o formulário e clique em "Área do setor", no rodapé.</span></p>' +
     '<p><b>Senha do dashboard:</b> ' + (password ? '<code style="font-size:15px;background:#f1f8e9;padding:2px 8px;border-radius:4px">' + escapeHtml_(password) + '</code>' : '<i>desativado (SENHA_DASHBOARD vazia)</i>') +
     '<br><span style="color:#666;font-size:12px">Para trocar: menu 🩺 Gastrus &gt; Abrir configurações &gt; SENHA_DASHBOARD.</span></p></div>';
   ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(600).setHeight(300), 'Links do sistema');
@@ -714,6 +742,14 @@ const DASH_LOCK_SECONDS = 600;      // ...a cada 10 minutos
 function getDashboard(password) {
   return respond_(function () {
     checkDashboardPassword_(password);
+    return computeDashboard_(readAllResponses_());
+  });
+}
+
+/** Dados do dashboard para quem está com a planilha aberta (editores), sem senha. */
+function getDashboardEditor() {
+  return respond_(function () {
+    requireSpreadsheetEditor_();
     return computeDashboard_(readAllResponses_());
   });
 }

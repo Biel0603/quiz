@@ -229,7 +229,11 @@
     U.$('#brand-sub').textContent = c.subtitle || '';
     U.$('#app-footer').innerHTML = U.esc(c.footer || '') +
       (c.phone ? ' · ' + U.icon('call') + ' ' + U.esc(c.phone) : '') +
-      '<div class="mt-1">' + U.icon('lock') + ' Dados tratados conforme a LGPD, apenas para a gestão de agendas.</div>';
+      '<div class="mt-1">' + U.icon('lock') + ' Dados tratados conforme a LGPD, apenas para a gestão de agendas.</div>' +
+      (BOOT.appUrl
+        ? '<div class="mt-2"><a class="footer-link" target="_top" href="' + U.esc(BOOT.appUrl + (BOOT.page === 'dashboard' ? '' : '?d')) + '">' +
+          U.icon(BOOT.page === 'dashboard' ? 'edit_note' : 'monitoring') + (BOOT.page === 'dashboard' ? ' Ir para o formulário' : ' Área do setor (dashboard)') + '</a></div>'
+        : '');
   }
 
   // ===========================================================================
@@ -535,9 +539,14 @@
       clear: function () { try { sessionStorage.removeItem(Dash.KEY); } catch (e) { /* ignora */ } }
     },
 
-    init: function () {
+    embedded: false,
+
+    /** embedded = aberto pelo menu da planilha: não pede senha. */
+    init: function (embedded) {
       var self = this;
+      this.embedded = !!embedded;
       document.body.classList.add('is-dashboard');
+      if (this.embedded) document.body.classList.add('is-embedded');
       renderBrand();
       U.$('#brand-sub').textContent = 'Dashboard de desbloqueios de agenda';
       U.$('#view-form').hidden = true;
@@ -551,6 +560,7 @@
       });
       U.$('#dash-refresh').addEventListener('click', function () { self.load(self.password, this); });
       U.$('#dash-logout').addEventListener('click', function () { self.logout(); });
+      if (this.embedded) { U.$('#dash-login').hidden = true; U.$('#dash-logout').hidden = true; this.load(''); return; }
       var saved = this.session.get();
       if (saved) this.load(saved); else setTimeout(function () { U.$('#dash-pass').focus(); }, 50);
     },
@@ -562,13 +572,17 @@
       U.$('#dash-error').hidden = !msg;
     },
 
+    fetch: function (pass) {
+      return this.embedded ? callServer('getDashboardEditor') : callServer('getDashboard', pass);
+    },
+
     load: function (pass, btn) {
       var self = this;
       if (btn) btn.disabled = true;
       UI.loader(true, 'Carregando dashboard...');
-      callServer('getDashboard', pass).then(function (data) {
+      this.fetch(pass).then(function (data) {
         self.password = pass;
-        self.session.set(pass);
+        if (!self.embedded) self.session.set(pass);
         U.$('#dash-pass').value = '';
         U.$('#dash-error').hidden = true;
         U.$('#dash-login').hidden = true;
@@ -577,6 +591,7 @@
         clearInterval(self.timer);
         self.timer = setInterval(function () { self.silentRefresh(); }, 120000);
       }).catch(function (err) {
+        if (self.embedded) { UI.toast('error', 'Não foi possível carregar o dashboard', (err && err.message) || ''); return; }
         self.session.clear();
         self.showLoginError((err && err.message) || 'Não foi possível abrir o dashboard.');
       }).then(function () {
@@ -587,8 +602,8 @@
 
     silentRefresh: function () {
       var self = this;
-      if (document.hidden || !this.password) return;
-      callServer('getDashboard', this.password).then(function (d) { self.render(d); }).catch(function () { /* tenta de novo depois */ });
+      if (document.hidden || (!this.embedded && !this.password)) return;
+      this.fetch(this.password).then(function (d) { self.render(d); }).catch(function () { /* tenta de novo depois */ });
     },
 
     logout: function () {
@@ -699,7 +714,9 @@
   // ===========================================================================
   function start() {
     try {
-      if (BOOT.page === 'dashboard') Dash.init(); else Form.init();
+      if (BOOT.page === 'dashboard') Dash.init(false);
+      else if (BOOT.page === 'dashboard-sheet') Dash.init(true);
+      else Form.init();
     } catch (e) {
       console.error(e);
       UI.toast('error', 'Erro ao carregar o formulário', 'Recarregue a página. Se o problema persistir, contate o setor de agendamento.');

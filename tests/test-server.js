@@ -21,6 +21,8 @@ const boot = JSON.parse(R('safeJson_(buildBootstrap_(getSettings_()))').replace(
 ok(boot.clinic.logoUrl.startsWith('data:image/webp;base64,') && boot.clinic.name === 'Clínica Gastrus', 'logomarca da Gastrus embutida e nome Clínica Gastrus');
 ok(boot.fields.find(f => f.id === 'motivo').options.map(o => o.value).join(' ; ') === 'Férias / Recesso ; Congresso / Curso / Evento Científico ; Compromisso Pessoal / Saúde ; Reunião Clínica / Administrativa ; Outro', 'motivos do modelo oficial');
 ok(R('doGet().html').includes('Clínica Gastrus') && R('doGet().html').includes('desbloqueio de agenda'), 'formulário com nome da clínica e título oficial');
+ok(R("doGet({ parameter: { d: '' }, queryString: 'd' }).html").includes('"page":"dashboard"') && R("doGet({ parameter: {}, queryString: 'd' }).html").includes('"page":"dashboard"'), 'link curto ?d abre o dashboard');
+ok(R("doGet({ parameter: {}, queryString: '' }).html").includes('"page":"form"') && R('doGet().html').includes('"appUrl":"http://localhost:8787/exec"'), 'link sem nada abre o formulário (com botão Área do setor)');
 ok(R("doGet({ parameter: { page: 'dashboard' } }).html").includes('"page":"dashboard"') && !R("doGet({ parameter: { page: 'dashboard' } }).html").includes(senha), 'página do dashboard não expõe a senha');
 
 const today = fmtDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');
@@ -75,6 +77,10 @@ ok(dd.byReason.length === 3 && dd.byType.map(x => x.label).join() === 'Consulta,
 ok(dd.upcoming[0].name === 'Dra. Maria Souza' && dd.upcoming[1].reason === 'Outro: - plantão extra', 'próximos desbloqueios, com o "outro motivo" escrito');
 ok(dd.topDoctors[0].name === 'Dra. Maria Souza' && dd.topDoctors[0].total === 2, 'médicos com mais respostas (mesmo médico agrupado)');
 ok(!env.ss.getSheetByName('Dashboard'), 'não existe aba Dashboard na planilha');
+R('menuOpenDashboard()');
+ok(env.state.dialog && env.state.dialog.html.includes('"page":"dashboard-sheet"') && env.state.dialog.w === 1180, 'menu "Abrir dashboard" abre a janela dentro da planilha');
+const ed = R('getDashboardEditor()');
+ok(ed.ok && ed.data.kpis.total === 3, 'dashboard dentro da planilha não pede senha para o dono');
 ok(R('computeDashboard_([])').kpis.total === 0, 'dashboard vazio não quebra');
 for (let k = 0; k < 20; k++) R(`getDashboard('x${k}')`);
 ok(R('getDashboard(getSettings_().SENHA_DASHBOARD)').error.code === 'LOCKED', 'bloqueio após 20 senhas erradas');
@@ -83,6 +89,7 @@ env.state.cache = {};
 console.log('Segurança');
 env.state.activeUser = '';
 let threw = ''; try { R('setup()'); } catch (e) { threw = e.message; } ok(/permitida/.test(threw), 'visitante anônimo não executa setup()');
+ok(R('getDashboardEditor()').error.code === 'FORBIDDEN', 'visitante anônimo não abre o dashboard sem senha');
 threw = ''; try { R('menuOpenSettings()'); } catch (e) { threw = e.message; } ok(/permitida/.test(threw), 'visitante anônimo não usa funções do menu');
 for (let i = 0; i < 12; i++) submit(with_({ nome: 'Carlos Lima', dataInicial: add(100 + i), dataFinal: add(100 + i) }));
 ok(submit(with_({ nome: 'Carlos Lima', dataInicial: add(200), dataFinal: add(200) })).error.code === 'RATE_LIMIT', 'limite de respostas por médico por hora');

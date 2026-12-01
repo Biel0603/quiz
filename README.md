@@ -33,18 +33,21 @@ Duas abas de ajuste ficam **ocultas**:
 
 Para abrir: **🩺 Gastrus > Abrir configurações**, ou clique no ícone **☰** (todas as páginas), no canto inferior esquerdo da planilha.
 
-## 2b. Dashboard no site
+## 2b. Dashboard
 
-O dashboard fica no **mesmo link do formulário, com `?page=dashboard` no final**, e pede uma **senha**:
+O dashboard pode ser aberto de **3 jeitos**. Todos mostram os mesmos dados:
 
-```
-https://script.google.com/macros/s/.../exec?page=dashboard
-```
+| Jeito | Como | Senha? |
+|---|---|---|
+| **Dentro da planilha** (recomendado no dia a dia) | Menu **🩺 Gastrus > 📊 Abrir dashboard** | Não, porque só quem tem acesso à planilha abre |
+| **Botão no formulário** | Abra o link do formulário e clique em **"Área do setor (dashboard)"**, no rodapé | Sim |
+| **Link curto** | Link do formulário com **`?d`** no final: `https://script.google.com/macros/s/.../exec?d` | Sim |
 
-- A senha é criada sozinha na instalação. Para ver o link e a senha: **🩺 Gastrus > Links e senha do dashboard**.
-- Para trocar a senha: **🩺 Gastrus > Abrir configurações** e altere **SENHA_DASHBOARD**. Deixe vazio para desligar o dashboard.
-- Os médicos recebem só o link do formulário. **Não divulgue o link do dashboard nem a senha**, porque o dashboard mostra os nomes dos médicos.
-- Depois de 20 senhas erradas, o dashboard bloqueia por 10 minutos.
+- A senha é criada sozinha na instalação. Para ver os links e a senha: **🩺 Gastrus > Links e senha do dashboard**.
+- Para trocar a senha: **🩺 Gastrus > Abrir configurações** e altere **SENHA_DASHBOARD**. Deixe vazio para desligar o dashboard pelo site.
+- Os médicos não têm a senha, então o botão "Área do setor" não mostra nada para eles. **Não divulgue a senha**, porque o dashboard mostra os nomes dos médicos.
+- Depois de 20 senhas erradas, o dashboard do site bloqueia por 10 minutos.
+- Se o site mostrar *"Não foi possível abrir o arquivo"*, provavelmente há várias contas Google logadas no navegador. Use o dashboard pela planilha ou um perfil do Chrome só com a conta da clínica.
 
 **O que ele mostra** (lido direto da aba Respostas, sempre atualizado e recarregado sozinho a cada 2 minutos):
 - **Indicadores:** total de respostas, médicos que responderam, desbloqueios nos próximos 30 dias e total de dias de agenda.
@@ -160,4 +163,4 @@ A coluna nova é criada sozinha na aba *Respostas*. Tipos aceitos: `text`, `emai
 node tests/test-server.js
 ```
 
-Executa o `Code.gs` real com os serviços do Google simulados e confere 44 cenários: validação, gravação na planilha, duplicidade, dashboard e segurança.
+Executa o `Code.gs` real com os serviços do Google simulados e confere 49 cenários: validação, gravação na planilha, duplicidade, dashboard e segurança.

@@ -35,11 +35,18 @@ function createEnv(opts) {
   }
 
   class Sheet {
-    constructor(name) { this.name = name; this.data = []; this.fmt = []; this.maxCols = 26; this.protections = []; this.hidden = new Set(); }
+    constructor(name) { this.name = name; this.data = []; this.fmt = []; this.maxCols = 26; this.maxRows = 1000; this.protections = []; this.hidden = new Set(); this.charts = []; this.merges = []; }
     getName() { return this.name; }
     getLastRow() { for (let r = this.data.length - 1; r >= 0; r--) if ((this.data[r] || []).some(v => v !== '' && v != null)) return r + 1; return 0; }
     getLastColumn() { let m = 0; this.data.forEach(row => { for (let c = (row || []).length - 1; c >= 0; c--) if (row[c] !== '' && row[c] != null) { m = Math.max(m, c + 1); break; } }); return m; }
     getMaxColumns() { return this.maxCols; }
+    getMaxRows() { return this.maxRows; }
+    insertRowsAfter(a, n) { this.maxRows += n; }
+    setHiddenGridlines() { return this; }
+    getCharts() { return this.charts.slice(); }
+    insertChart(c) { this.charts.push(c); }
+    updateChart(c) { this.charts = this.charts.map(x => (x.id === c.id ? c : x)); }
+    newChart() { return new ChartBuilder(); }
     insertColumnsAfter(a, n) { this.maxCols += n; }
     getRange(r, c, nr, nc) { return new Range(this, r, c, nr || 1, nc || 1); }
     hideColumns(c) { this.hidden.add(c); }
@@ -54,6 +61,15 @@ function createEnv(opts) {
     removeEditors(list) { const rm = list.map(u => u.getEmail()); this.editors = this.editors.filter(e => !rm.includes(e)); return this; }
     canDomainEdit() { return false; } setDomainEdit() { return this; }
   }
+  let chartSeq = 0;
+  class ChartBuilder {
+    constructor(base) { this.c = base ? JSON.parse(JSON.stringify({ id: base.id, type: base.type, opts: base.opts, pos: base.pos })) : { id: ++chartSeq, opts: {} }; this.c.ranges = base ? base.ranges.slice() : []; }
+    setChartType(t) { this.c.type = t; return this; } addRange(r) { this.c.ranges.push(r); return this; } clearRanges() { this.c.ranges = []; return this; }
+    setNumHeaders() { return this; } setPosition(r, c) { this.c.pos = [r, c]; return this; } setOption(k, v) { this.c.opts[k] = v; return this; }
+    build() { const c = this.c; return { id: c.id, type: c.type, ranges: c.ranges, opts: c.opts, pos: c.pos,
+      getOptions: () => ({ get: k => c.opts[k] }), getRanges: () => c.ranges, modify: () => new ChartBuilder(c) }; }
+  }
+  const colL = n => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
   class Range {
     constructor(sheet, r, c, nr, nc) { Object.assign(this, { sheet, r, c, nr, nc }); }
     _cells(fn) { const out = []; for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) row.push(fn(this.r - 1 + i, this.c - 1 + j)); out.push(row); } return out; }
@@ -72,6 +88,10 @@ function createEnv(opts) {
     setFontWeight() { return this; } setFontColor() { return this; } setBackground() { return this; } setVerticalAlignment() { return this; } setWrap() { return this; }
     clearContent() { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) { this._ensure(this.r - 1 + i); this.sheet.data[this.r - 1 + i][this.c - 1 + j] = ''; } return this; }
     getRow() { return this.r; }
+    getA1Notation() { return colL(this.c) + this.r + ':' + colL(this.c + this.nc - 1) + (this.r + this.nr - 1); }
+    merge() { this.sheet.merges.push(this.getA1Notation()); return this; }
+    clear() { this.clearContent(); for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) { this._ensure(this.r - 1 + i); this.sheet.fmt[this.r - 1 + i][this.c - 1 + j] = undefined; } return this; }
+    setFontSize() { return this; } setHorizontalAlignment() { return this; } setBorder() { return this; }
     createTextFinder(text) {
       const self = this; let entire = false;
       const tf = { matchEntireCell(v) { entire = v; return tf; }, matchCase() { return tf; },
@@ -92,6 +112,9 @@ function createEnv(opts) {
     getSheets: () => state.order.map(n => state.sheets[n]),
     deleteSheet: s => { delete state.sheets[s.name]; state.order = state.order.filter(n => n !== s.name); },
     setSpreadsheetTimeZone: () => {},
+    setActiveSheet: s => { state.active = s.name; return s; },
+    moveActiveSheet: pos => { state.order = state.order.filter(n => n !== state.active); state.order.splice(pos - 1, 0, state.active); },
+    toast: () => {},
     getEditors: () => [OWNER].map(e => ({ getEmail: () => e }))
   };
   ss.insertSheet('Página1');
@@ -99,7 +122,8 @@ function createEnv(opts) {
   const toBytes = b => Array.from(b).map(x => (x > 127 ? x - 256 : x));
   const ctx = {
     console,
-    SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: () => ss, flush: () => {}, ProtectionType: { SHEET: 'SHEET' },
+    Charts: { ChartType: { BAR: 'BAR', COLUMN: 'COLUMN' } },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: () => ss, flush: () => {}, ProtectionType: { SHEET: 'SHEET' }, BorderStyle: { SOLID: 'SOLID' },
       getUi: () => { throw new Error('sem UI'); } },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: k => (k in state.props ? state.props[k] : null), setProperty: (k, v) => { state.props[k] = String(v); },

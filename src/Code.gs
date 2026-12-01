@@ -17,9 +17,10 @@
  *    9.  API pública (formulário do médico)
  *    10. Autenticação do painel administrativo
  *    11. API administrativa
- *    12. Histórico de alterações
- *    13. Gestão de administradores (menu da planilha)
- *    14. Utilitários
+ *    12. Dashboard (aba da planilha + painel)
+ *    13. Histórico de alterações
+ *    14. Gestão de administradores (menu da planilha)
+ *    15. Utilitários
  *
  *  Regra de segurança importante: toda função de nível superior SEM "_" no
  *  final pode ser chamada pelo navegador via google.script.run. Funções
@@ -34,7 +35,7 @@
 const APP = Object.freeze({
   NAME: 'Bloqueio de Agendas Médicas',
   VERSION: '1.0.0',
-  STRUCTURE_VERSION: '1',
+  STRUCTURE_VERSION: '2',
   DEFAULT_TIMEZONE: 'America/Sao_Paulo',
   PROTOCOL_PREFIX: 'BLQ',            // Ex.: BLQ-2026-00001
   LOCK_TIMEOUT_MS: 25000,
@@ -55,7 +56,8 @@ const SHEETS = Object.freeze({
   DOCTORS: 'Médicos',
   SPECIALTIES: 'Especialidades',
   SETTINGS: 'Configurações',
-  HISTORY: 'Histórico de alterações'
+  HISTORY: 'Histórico de alterações',
+  DASHBOARD: 'Dashboard'
 });
 
 /** Status possíveis. O registro NUNCA nasce aprovado: sempre "Pendente". */
@@ -440,6 +442,9 @@ function buildStructure_(ss) {
   const hist = ensureSheetWithHeaders_(ss, SHEETS.HISTORY, HISTORY_HEADERS);
   protectSheet_(hist, false);
 
+  // Dashboard (primeira aba da planilha)
+  ensureDashboardSheet_(ss);
+
   // Remove a aba padrão vazia ("Página1"/"Sheet1"), se existir
   ['Página1', 'Sheet1', 'Planilha1'].forEach(function (name) {
     const sh = ss.getSheetByName(name);
@@ -447,6 +452,7 @@ function buildStructure_(ss) {
   });
 
   PropertiesService.getScriptProperties().setProperty('STRUCTURE_SIGNATURE', structureSignature_());
+  refreshDashboardSafe_();
 }
 
 function ensureSheetWithHeaders_(ss, name, headers) {
@@ -503,6 +509,7 @@ function onOpen() {
       .addItem('Gerenciar administradores do painel', 'menuManageAdmins')
       .addSeparator()
       .addItem('Testar envio de e-mail ao setor', 'menuTestEmail')
+      .addItem('Atualizar dashboard', 'menuRefreshDashboard')
       .addItem('Exibir links do sistema', 'menuShowLinks')
       .addToUi();
   } catch (e) {
@@ -1143,6 +1150,7 @@ function submitRequest_(payload) {
       try { sendSectorEmail_(record, settings); markEmailSent_(record.protocol); } catch (e) { console.warn('Aviso por e-mail (WhatsApp): ' + e); }
     }
   }
+  if (saved.isNew) refreshDashboardSafe_();
   return result;
 }
 
@@ -1419,7 +1427,7 @@ function adminListRequests(token) {
       .reverse();
     const specialties = uniq_(getActiveSpecialties_().concat(records.map(function (r) { return r.values[FIELD_ROLES.specialty]; })).filter(String))
       .sort(function (a, b) { return a.localeCompare(b); });
-    return { records: records, stats: computeStats_(records), specialties: specialties, generatedAt: nowBR_() };
+    return { records: records, stats: computeStats_(records), specialties: specialties, generatedAt: nowBR_(), dashboard: computeDashboard_(records) };
   });
 }
 
@@ -1497,6 +1505,7 @@ function adminUpdateRequest(token, changes) {
       return { record: readRequestAt_(sheet, row, hm.headers, m), statusChanged: statusChanged };
     });
 
+    refreshDashboardSafe_();
     const result = { record: publicRecord_(outcome.record), notification: null };
     const settings = getSettings_();
     if (changes.notifyDoctor && outcome.statusChanged && settingBool_(settings.PERMITIR_NOTIFICAR_MEDICO_STATUS)) {
@@ -1626,7 +1635,296 @@ function assertProtocol_(protocol) {
 }
 
 // =============================================================================
-// 12. HISTÓRICO DE ALTERAÇÕES
+// 12. DASHBOARD (aba "Dashboard" da planilha + aba Dashboard do painel)
+// =============================================================================
+// Os números são calculados aqui, uma única vez, e usados pelos dois
+// dashboards. A aba da planilha é atualizada automaticamente a cada nova
+// solicitação e a cada alteração feita no painel (e pelo menu da planilha).
+
+const DASH = Object.freeze({
+  CHART_COLOR: '#257de0',
+  CHART_W: 600,
+  CHART_H: 310,
+  KPI_ROW: 4,          // linhas 4-5 e 7-8 (rótulo + valor)
+  CHART_ROW: 10,       // 3 linhas de gráficos: 10, 26, 42
+  CHART_ROW_STEP: 16,
+  UPCOMING_ROW: 60,    // até 15 próximos bloqueios
+  DOCTORS_ROW: 79,     // até 10 médicos
+  DATA_ROW: 93,        // dados que alimentam os gráficos
+  LAST_COL: 13         // colunas B..M
+});
+
+const DASH_KPIS = [
+  { key: 'total', label: 'Total de solicitações' },
+  { key: 'Pendente', label: 'Pendentes' },
+  { key: 'Aprovada', label: 'Aprovadas' },
+  { key: 'Recusada', label: 'Recusadas' },
+  { key: 'Concluída', label: 'Concluídas' },
+  { key: 'upcoming30', label: 'Bloqueios nos próximos 30 dias' },
+  { key: 'blockedDays', label: 'Dias de agenda bloqueados (aprovados)' },
+  { key: 'approvalRate', label: 'Taxa de aprovação', format: '0%' }
+];
+
+const DASH_CHARTS = [
+  { key: 'byMonth', title: 'Solicitações por mês (últimos 12 meses)', header: ['Mês', 'Solicitações'], type: 'COLUMN', block: [0, 0] },
+  { key: 'byStatus', title: 'Solicitações por status', header: ['Status', 'Solicitações'], type: 'BAR', block: [0, 1] },
+  { key: 'bySpecialty', title: 'Solicitações por especialidade', header: ['Especialidade', 'Solicitações'], type: 'BAR', block: [0, 2] },
+  { key: 'byReason', title: 'Motivos de bloqueio', header: ['Motivo', 'Solicitações'], type: 'BAR', block: [0, 3] },
+  { key: 'byType', title: 'Tipo de atendimento', header: ['Tipo', 'Solicitações'], type: 'BAR', block: [1, 0] },
+  { key: 'byChannel', title: 'Canal de envio', header: ['Canal', 'Solicitações'], type: 'BAR', block: [1, 1] }
+];
+
+const MONTHS_PT_ = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** Calcula todos os indicadores a partir das solicitações (mais recentes primeiro). */
+function computeDashboard_(records) {
+  const R = FIELD_ROLES;
+  const today = todayISO_();
+  const in30 = addDaysISO_(today, 30);
+  const status = {};
+  STATUS_LIST.forEach(function (s) { status[s] = 0; });
+  const spec = {}, reason = {}, type = {}, channel = {}, doctors = {}, months = {};
+  const inc = function (map, key) { map[key] = (map[key] || 0) + 1; };
+
+  const ym = today.split('-').map(Number);
+  const monthKeys = [];
+  for (let i = 11; i >= 0; i--) {
+    const key = new Date(Date.UTC(ym[0], ym[1] - 1 - i, 1)).toISOString().slice(0, 7);
+    monthKeys.push(key);
+    months[key] = 0;
+  }
+
+  let blockedDays = 0, upcoming30 = 0;
+  const upcoming = [];
+  records.forEach(function (r) {
+    const v = r.values;
+    if (Object.prototype.hasOwnProperty.call(status, r.status)) status[r.status]++;
+    inc(spec, v[R.specialty] || 'Não informada');
+    inc(reason, v[R.reason] || 'Não informado');
+    if (v[R.type]) inc(type, v[R.type]);
+    String(r.channel || '').split(',').map(function (c) { return c.trim(); }).filter(String)
+      .forEach(function (c) { inc(channel, c); });
+    const mk = brToISO_(String(r.requestedAt).slice(0, 10)).slice(0, 7);
+    if (Object.prototype.hasOwnProperty.call(months, mk)) months[mk]++;
+
+    const s = brToISO_(v[R.startDate]);
+    const e = brToISO_(v[R.endDate]) || s;
+    const days = s && e && e >= s ? diffDaysISO_(s, e) + 1 : 0;
+    const approved = r.status === STATUS.APPROVED || r.status === STATUS.DONE;
+    const active = r.status === STATUS.PENDING || r.status === STATUS.APPROVED;
+    if (approved) blockedDays += days;
+    if (active && s && e >= today) {
+      if (s <= in30) upcoming30++;
+      upcoming.push({
+        protocol: r.protocol, name: v[R.name] || '', specialty: v[R.specialty] || '', start: s,
+        period: periodText_(v).replace(/ \(.*\)$/, ''), hours: v[R.fullDay] === 'Sim' ? 'Dia inteiro' : (v[R.startTime] ? v[R.startTime] + '–' + v[R.endTime] : ''),
+        type: v[R.type] || '', status: r.status
+      });
+    }
+    const crm = v[R.crm];
+    if (crm) {
+      const d = doctors[crm] || (doctors[crm] = { name: v[R.name] || '', crm: crm, specialty: v[R.specialty] || '', total: 0, approvedDays: 0 });
+      d.total++;
+      if (approved) d.approvedDays += days;
+    }
+  });
+
+  const decided = status[STATUS.APPROVED] + status[STATUS.DONE] + status[STATUS.REJECTED];
+  const typeField = getField_(R.type);
+  const typeOrder = typeField && typeField.options ? typeField.options.map(function (o) { return typeof o === 'string' ? o : o.value; }) : Object.keys(type);
+
+  return {
+    generatedAt: nowBR_(),
+    kpis: {
+      total: records.length,
+      'Pendente': status[STATUS.PENDING], 'Aprovada': status[STATUS.APPROVED],
+      'Recusada': status[STATUS.REJECTED], 'Concluída': status[STATUS.DONE],
+      doctors: Object.keys(doctors).length,
+      upcoming30: upcoming30,
+      blockedDays: blockedDays,
+      approvalRate: decided ? (status[STATUS.APPROVED] + status[STATUS.DONE]) / decided : null
+    },
+    byMonth: monthKeys.map(function (k) { return { label: MONTHS_PT_[+k.slice(5, 7) - 1] + '/' + k.slice(2, 4), value: months[k] }; }),
+    byStatus: STATUS_LIST.map(function (s) { return { label: s, value: status[s] }; }),
+    bySpecialty: rankedList_(spec, 8, 'Outras'),
+    byReason: rankedList_(reason, 8, 'Outros'),
+    byType: typeOrder.filter(function (t) { return type[t]; }).map(function (t) { return { label: t, value: type[t] }; }),
+    byChannel: rankedList_(channel, 8, 'Outros'),
+    topDoctors: Object.keys(doctors).map(function (k) { return doctors[k]; })
+      .sort(function (a, b) { return b.total - a.total || b.approvedDays - a.approvedDays || a.name.localeCompare(b.name); })
+      .slice(0, 10),
+    upcoming: upcoming.sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; }).slice(0, 15)
+  };
+}
+
+/** Lista ordenada (maior primeiro); o excedente vira "Outras/Outros". */
+function rankedList_(map, limit, otherLabel) {
+  const list = Object.keys(map).map(function (k) { return { label: k, value: map[k] }; })
+    .sort(function (a, b) { return b.value - a.value || a.label.localeCompare(b.label); });
+  if (list.length <= limit) return list;
+  const rest = list.slice(limit - 1).reduce(function (sum, x) { return sum + x.value; }, 0);
+  return list.slice(0, limit - 1).concat([{ label: otherLabel, value: rest }]);
+}
+
+function readAllRequests_() {
+  const table = readTable_(getSheet_(SHEETS.REQUESTS));
+  return table.rows
+    .filter(function (r) { return cell_(r, table.map, COL.PROTOCOL); })
+    .map(function (r) { return publicRecord_(rowToRequest_(r, table.map)); })
+    .reverse();
+}
+
+/** Atualiza a aba Dashboard sem nunca interromper o fluxo principal. */
+function refreshDashboardSafe_() {
+  try {
+    renderDashboardSheet_(computeDashboard_(readAllRequests_()));
+  } catch (e) {
+    console.warn('Dashboard não atualizado: ' + (e && e.stack ? e.stack : e));
+  }
+}
+
+function menuRefreshDashboard() {
+  requireTrustedOperator_();
+  renderDashboardSheet_(computeDashboard_(readAllRequests_()));
+  const ss = getSpreadsheet_();
+  ss.setActiveSheet(ss.getSheetByName(SHEETS.DASHBOARD));
+  ss.toast('Dashboard atualizado.', 'Bloqueio de Agendas', 4);
+}
+
+/** Cria a aba Dashboard (layout fixo) na instalação. */
+function ensureDashboardSheet_(ss) {
+  let sheet = ss.getSheetByName(SHEETS.DASHBOARD);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEETS.DASHBOARD);
+    ss.setActiveSheet(sheet);
+    ss.moveActiveSheet(1);
+  }
+  if (sheet.getMaxColumns() < DASH.LAST_COL + 1) sheet.insertColumnsAfter(sheet.getMaxColumns(), DASH.LAST_COL + 1 - sheet.getMaxColumns());
+  const needRows = DASH.DATA_ROW + 32;
+  if (sheet.getMaxRows() < needRows) sheet.insertRowsAfter(sheet.getMaxRows(), needRows - sheet.getMaxRows());
+  sheet.setHiddenGridlines(true);
+  sheet.setColumnWidth(1, 24);
+  for (let c = 2; c <= DASH.LAST_COL; c++) sheet.setColumnWidth(c, 100);
+  protectSheet_(sheet, false);
+  return sheet;
+}
+
+function renderDashboardSheet_(dash) {
+  const ss = getSpreadsheet_();
+  const sheet = ss.getSheetByName(SHEETS.DASHBOARD) || ensureDashboardSheet_(ss);
+  const W = DASH.LAST_COL - 1; // colunas B..M
+  const ink = '#191919', muted = '#666666', line = '#dbe3ee', tile = '#f2f7fd';
+
+  // Título
+  sheet.getRange(1, 2, 2, W).clearContent();
+  sheet.getRange(1, 2).setValue('Dashboard · Solicitações de bloqueio de agenda')
+    .setFontSize(18).setFontWeight('bold').setFontColor('#0d47a1');
+  sheet.getRange(2, 2).setValue('Atualizado automaticamente em ' + dash.generatedAt +
+    ' · ' + dash.kpis.doctors + ' médico(s) solicitante(s). Esta aba é gerada pelo sistema: não edite manualmente.')
+    .setFontColor(muted).setFontSize(10);
+  sheet.setRowHeight(1, 34);
+
+  // Indicadores (4 por linha, cada um ocupando 3 colunas)
+  DASH_KPIS.forEach(function (k, i) {
+    const row = DASH.KPI_ROW + Math.floor(i / 4) * 3;
+    const col = 2 + (i % 4) * 3;
+    const labelR = sheet.getRange(row, col, 1, 3);
+    const valueR = sheet.getRange(row + 1, col, 1, 3);
+    labelR.merge(); valueR.merge();
+    const raw = dash.kpis[k.key];
+    sheet.getRange(row, col).setValue(k.label);
+    sheet.getRange(row + 1, col).setNumberFormat(k.format || '0').setValue(raw == null ? '—' : raw);
+    labelR.setFontColor(muted).setFontSize(10).setBackground(tile)
+      .setVerticalAlignment('bottom').setHorizontalAlignment('left');
+    valueR.setFontColor(ink).setFontSize(22).setFontWeight('bold').setBackground(tile)
+      .setVerticalAlignment('middle').setHorizontalAlignment('left');
+    sheet.getRange(row, col, 2, 3).setBorder(true, true, true, true, false, false, line, SpreadsheetApp.BorderStyle.SOLID);
+    sheet.setRowHeight(row, 24);
+    sheet.setRowHeight(row + 1, 42);
+  });
+
+  // Área dinâmica: limpa e reescreve tabelas
+  const dynRows = sheet.getMaxRows() - DASH.UPCOMING_ROW + 1;
+  sheet.getRange(DASH.UPCOMING_ROW, 2, dynRows, W).clear();
+
+  const writeTable = function (row, col, title, header, rows, emptyText) {
+    sheet.getRange(row, col).setValue(title).setFontSize(13).setFontWeight('bold').setFontColor('#0d47a1');
+    const h = sheet.getRange(row + 1, col, 1, header.length);
+    h.setValues([header]).setFontWeight('bold').setFontColor('#ffffff').setBackground('#0d47a1');
+    if (!rows.length) {
+      sheet.getRange(row + 2, col).setValue(emptyText).setFontColor(muted);
+      return null;
+    }
+    const body = sheet.getRange(row + 2, col, rows.length, header.length);
+    body.setNumberFormat('@');
+    body.setValues(rows.map(function (r) { return r.map(function (x) { return typeof x === 'number' ? String(x) : sanitizeCell_(String(x == null ? '' : x)); }); }));
+    body.setFontColor(ink).setBorder(true, true, true, true, false, true, line, SpreadsheetApp.BorderStyle.SOLID);
+    return body;
+  };
+
+  writeTable(DASH.UPCOMING_ROW, 2, 'Próximos bloqueios (pendentes e aprovados)',
+    ['Protocolo', 'Médico', '', 'Especialidade', '', 'Período', '', 'Horário', 'Tipo', 'Status'],
+    dash.upcoming.map(function (u) { return [u.protocol, u.name, '', u.specialty, '', u.period, '', u.hours, u.type, u.status]; }),
+    'Nenhum bloqueio futuro.');
+  writeTable(DASH.DOCTORS_ROW, 2, 'Médicos com mais solicitações',
+    ['Médico', '', '', 'CRM', 'Especialidade', '', '', 'Solicitações', 'Dias aprovados'],
+    dash.topDoctors.map(function (d) { return [d.name, '', '', d.crm, d.specialty, '', '', d.total, d.approvedDays]; }),
+    'Nenhuma solicitação registrada.');
+
+  // Dados dos gráficos (também servem como tabela de leitura)
+  sheet.getRange(DASH.DATA_ROW, 2).setValue('Dados dos gráficos').setFontSize(13).setFontWeight('bold').setFontColor('#0d47a1');
+  DASH_CHARTS.forEach(function (spec, idx) {
+    const items = dash[spec.key].length ? dash[spec.key] : [{ label: 'Sem dados', value: 0 }];
+    const row = DASH.DATA_ROW + 2 + spec.block[0] * 16;
+    const col = 2 + spec.block[1] * 3;
+    const range = sheet.getRange(row, col, items.length + 1, 2);
+    range.setValues([spec.header].concat(items.map(function (it) { return [sanitizeCell_(String(it.label)), it.value]; })));
+    sheet.getRange(row, col, 1, 2).setFontWeight('bold').setFontColor('#ffffff').setBackground('#0d47a1');
+    sheet.getRange(row + 1, col, items.length, 1).setNumberFormat('@');
+    sheet.getRange(row + 1, col + 1, items.length, 1).setNumberFormat('0');
+    range.setBorder(true, true, true, true, false, true, line, SpreadsheetApp.BorderStyle.SOLID);
+    ensureDashboardChart_(sheet, spec, idx, range);
+  });
+  SpreadsheetApp.flush();
+}
+
+/** Cria o gráfico uma vez; depois só ajusta o intervalo quando o tamanho muda. */
+function ensureDashboardChart_(sheet, spec, idx, range) {
+  const existing = sheet.getCharts().filter(function (c) { return c.getOptions().get('title') === spec.title; })[0];
+  if (existing) {
+    const cur = existing.getRanges()[0];
+    if (cur && cur.getA1Notation() === range.getA1Notation()) return;
+    sheet.updateChart(existing.modify().clearRanges().addRange(range).build());
+    return;
+  }
+  const row = DASH.CHART_ROW + Math.floor(idx / 2) * DASH.CHART_ROW_STEP;
+  const col = idx % 2 === 0 ? 2 : 8;
+  const axisText = { color: '#666666', fontSize: 10 };
+  const valueAxis = { minValue: 0, format: '0', gridlines: { color: '#e6e6e6' }, baselineColor: '#bdbdbd', textStyle: axisText };
+  const catAxis = { textStyle: axisText, gridlines: { color: 'transparent' } };
+  const isBar = spec.type === 'BAR';
+  const chart = sheet.newChart()
+    .setChartType(isBar ? Charts.ChartType.BAR : Charts.ChartType.COLUMN)
+    .addRange(range)
+    .setNumHeaders(1)
+    .setPosition(row, col, 0, 0)
+    .setOption('title', spec.title)
+    .setOption('titleTextStyle', { color: '#191919', fontSize: 13, bold: true })
+    .setOption('width', DASH.CHART_W)
+    .setOption('height', DASH.CHART_H)
+    .setOption('legend', { position: 'none' })
+    .setOption('colors', [DASH.CHART_COLOR])
+    .setOption('backgroundColor', '#ffffff')
+    .setOption('bar', { groupWidth: '62%' })
+    .setOption('hAxis', isBar ? valueAxis : catAxis)
+    .setOption('vAxis', isBar ? catAxis : valueAxis)
+    .setOption('series', { 0: { dataLabel: 'value' } })
+    .build();
+  sheet.insertChart(chart);
+}
+
+// =============================================================================
+// 13. HISTÓRICO DE ALTERAÇÕES
 // =============================================================================
 
 /** entries: [{ user, protocol, action, field, from, to, details }] */
@@ -1668,7 +1966,7 @@ function readHistory_(opts) {
 }
 
 // =============================================================================
-// 13. GESTÃO DE ADMINISTRADORES (MENU DA PLANILHA)
+// 14. GESTÃO DE ADMINISTRADORES (MENU DA PLANILHA)
 // =============================================================================
 // Estas funções só funcionam para quem é editor da planilha (verificado no
 // servidor), mesmo que alguém tente chamá-las pelo aplicativo web.
@@ -1797,7 +2095,7 @@ const ADMIN_MANAGER_HTML_ = [
 ].join('\n');
 
 // =============================================================================
-// 14. UTILITÁRIOS
+// 15. UTILITÁRIOS
 // =============================================================================
 
 class AppError extends Error {

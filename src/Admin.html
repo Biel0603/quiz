@@ -65,6 +65,7 @@
     <main class="container">
       <nav class="tabs" role="tablist">
         <button class="tab active" role="tab" data-tab="requests" aria-selected="true"><span class="icon">inbox</span> Solicitações</button>
+        <button class="tab" role="tab" data-tab="dashboard" aria-selected="false"><span class="icon">monitoring</span> Dashboard</button>
         <button class="tab" role="tab" data-tab="history" aria-selected="false"><span class="icon">history</span> Histórico de alterações</button>
       </nav>
 
@@ -143,6 +144,20 @@
           </table>
         </div>
         <div class="pagination" id="pagination"></div>
+      </section>
+
+      <!-- ---------- Aba: Dashboard ---------- -->
+      <section id="tab-dashboard" hidden>
+        <div class="toolbar">
+          <div class="toolbar-info" id="dash-info">—</div>
+          <div class="toolbar-actions">
+            <button class="btn btn-ghost" id="btn-dash-print"><span class="icon">print</span> Imprimir / PDF</button>
+          </div>
+        </div>
+        <div class="stats dash-kpis" id="dash-kpis"></div>
+        <div class="dash-grid" id="dash-charts"></div>
+        <div class="dash-grid dash-tables" id="dash-tables"></div>
+        <p class="text-muted text-sm mt-2">O mesmo dashboard fica na aba <b>Dashboard</b> da planilha e é atualizado a cada nova solicitação ou alteração de status.</p>
       </section>
 
       <!-- ---------- Aba: Histórico ---------- -->

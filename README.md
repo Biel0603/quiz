@@ -53,6 +53,7 @@ Tudo roda no **Google Apps Script**, sem hospedagem paga e sem APIs pagas.
      | Ver seu endereço de e-mail | Confirmar que só editores da planilha gerenciam administradores |
 
 3. Volte à planilha. As abas abaixo foram criadas:
+   - **Dashboard** (primeira aba: indicadores, gráficos e tabelas, atualizados automaticamente)
    - **Solicitações** (protegida: só o proprietário edita; as colunas técnicas ficam ocultas)
    - **Médicos** (cadastro atualizado automaticamente a cada solicitação)
    - **Especialidades** (lista editável; coluna "Ativa" = SIM/NÃO)
@@ -137,6 +138,20 @@ As alterações valem na próxima vez que a página for aberta. Não é preciso 
   A recusa exige justificativa.
 - Aba **Histórico de alterações**: quem fez o quê e quando, com valor anterior e novo valor.
 - **Exportação de relatórios:** CSV compatível com Excel, impressão/PDF e link de download de uso único (alternativa caso o navegador bloqueie o download).
+- Aba **Dashboard**: os mesmos indicadores e gráficos da planilha, com detalhes ao passar o mouse e opção de imprimir/PDF.
+
+### Dashboard (planilha e painel)
+Todas as respostas caem na aba **Solicitações**. A partir delas, o sistema monta o **Dashboard** em dois lugares, com os mesmos números:
+
+1. **Aba "Dashboard" da planilha.** É a primeira aba e se atualiza **sozinha** a cada nova solicitação e a cada alteração de status feita no painel. Também pode ser atualizada pelo menu **🩺 Bloqueio de Agendas > Atualizar dashboard**.
+2. **Aba "Dashboard" do painel administrativo**, para quem não tem acesso à planilha.
+
+Conteúdo:
+- **Indicadores:** total, pendentes, aprovadas, recusadas, concluídas, bloqueios nos próximos 30 dias, dias de agenda bloqueados (aprovados) e taxa de aprovação.
+- **Gráficos:** solicitações por mês (12 meses), por status, por especialidade, por motivo, por tipo de atendimento e por canal de envio.
+- **Tabelas:** próximos bloqueios (pendentes e aprovados) e médicos com mais solicitações. Abaixo ficam também os dados que alimentam cada gráfico.
+
+A aba Dashboard é gerada pelo sistema e protegida, então não a edite manualmente. Para análises próprias, crie uma aba nova, que pode consultar a aba *Solicitações* com fórmulas ou tabela dinâmica.
 
 > Registrar uma solicitação **nunca** aprova o bloqueio. Toda solicitação começa como **Pendente** e só muda pelo painel.
 
@@ -200,7 +215,7 @@ Depois de alterar o código: **Salvar > Implantar > Gerenciar implantações > N
 
 ## 7. Testes (opcional, uso técnico)
 
-`tests/test-server.js` executa o `Code.gs` real com os serviços do Apps Script simulados e confere 63 cenários (validação, protocolo, duplicidade, idempotência, permissões, histórico, integridade, exportação e bloqueio por força bruta):
+`tests/test-server.js` executa o `Code.gs` real com os serviços do Apps Script simulados e confere 73 cenários (validação, protocolo, duplicidade, idempotência, permissões, histórico, integridade, exportação, dashboard e bloqueio por força bruta):
 
 ```bash
 node tests/test-server.js

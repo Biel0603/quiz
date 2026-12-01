@@ -10,7 +10,8 @@ let pass = 0; const ok = (c, m) => { assert.ok(c, m); pass++; console.log('  ✓
 console.log('setup()');
 R('setup()');
 const names = env.state.order;
-ok(['Solicitações','Médicos','Especialidades','Configurações','Histórico de alterações'].every(n => names.includes(n)), 'cria as 5 abas: ' + names.join(', '));
+ok(['Solicitações','Médicos','Especialidades','Configurações','Histórico de alterações','Dashboard'].every(n => names.includes(n)), 'cria as abas: ' + names.join(', '));
+ok(names[0] === 'Dashboard', 'Dashboard é a primeira aba');
 ok(!names.includes('Página1'), 'remove aba padrão vazia');
 const req = env.ss.getSheetByName('Solicitações');
 ok(req.protections[0].editors.length === 1, 'protege Solicitações (apenas proprietário)');
@@ -147,6 +148,25 @@ const id = r.data.url.split('id=')[1];
 const out = R(`doGet({ parameter: { action: 'export', id: '${id}' } })`);
 ok(out.text.startsWith('﻿"Protocolo"') && out.text.split('\r\n').length === 2 && out.text.includes("\"'=HYPERLINK"), 'CSV filtrado (1 registro) com proteção contra fórmulas');
 ok(R(`doGet({ parameter: { action: 'export', id: '${id}' } })`).html.includes('expirado'), 'link de exportação é de uso único');
+
+console.log('Dashboard');
+const dsh = env.ss.getSheetByName('Dashboard');
+const dv = (r, c) => dsh.getRange(r, c).getDisplayValues()[0][0];
+ok(dsh.charts.length === 6, '6 gráficos na aba Dashboard: ' + dsh.charts.map(c => c.opts.title).join(' | '));
+ok(dv(5, 2) === '2' && dv(5, 5) === '1' && dv(5, 8) === '1', 'indicadores: total 2, pendentes 1, aprovadas 1 (após aprovação)');
+ok(dv(8, 11) === '100%' || dv(8, 11) === '1', 'taxa de aprovação calculada: ' + dv(8, 11));
+const chartIds = dsh.charts.map(c => c.id).join();
+const spec = dsh.charts.find(c => c.opts.title === 'Solicitações por especialidade');
+ok(spec.ranges[0].getDisplayValues().map(r => r.join('=')).join(' ; ') === 'Especialidade=Solicitações ; Cardiologia=2', 'dados do gráfico por especialidade');
+ok(dv(62, 2).startsWith('BLQ-') && ['Nome Adulterado', 'Maria Fernanda Souza'].includes(dv(81, 2)) && dv(81, 9) === '2', 'tabelas de próximos bloqueios e médicos');
+const dl = R('adminListRequests(__t)').data.dashboard;
+ok(dl.kpis.total === 2 && dl.byMonth.length === 12 && dl.byMonth[11].value === 2 && dl.byType.map(x => x.label).join() === 'Consulta,Ambos', 'dados do dashboard enviados ao painel');
+const before2 = dsh.charts.length;
+env.ctx.__p = { submissionId: 'aaaaaaaa-bbbb-cccc-dddd-000000000077', channel: 'email', website: '', data: Object.assign({}, base, { crm: '777777-SP', nome: 'Paulo Lima Reis', especialidade: 'Pediatria' }) };
+ok(R('submitRequest(__p)').ok && dv(5, 2) === '3', 'nova resposta atualiza o dashboard automaticamente (total 3)');
+const spec2 = dsh.charts.find(c => c.opts.title === 'Solicitações por especialidade');
+ok(dsh.charts.length === before2 && spec2.ranges[0].nr === 3, 'gráfico existente reaproveitado com intervalo ajustado (sem duplicar)');
+ok(R('computeDashboard_([])').kpis.approvalRate === null, 'dashboard vazio não quebra');
 
 console.log('Páginas');
 const page = R(`doGet({ parameter: {} })`).html;

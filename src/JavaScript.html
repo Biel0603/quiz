@@ -1134,6 +1134,9 @@
         item.addEventListener('click', function () { dd.classList.remove('open'); self.export(item.dataset.export); });
       });
 
+      // Dashboard
+      this.bindDashboard();
+
       // Histórico
       U.$('#h-q').addEventListener('input', U.debounce(function () { self.renderHistory(); }, 250));
       U.$('#btn-history-refresh').addEventListener('click', function () { self.loadHistory(); });
@@ -1150,7 +1153,9 @@
         t.setAttribute('aria-selected', active ? 'true' : 'false');
       });
       U.$('#tab-requests').hidden = name !== 'requests';
+      U.$('#tab-dashboard').hidden = name !== 'dashboard';
       U.$('#tab-history').hidden = name !== 'history';
+      if (name === 'dashboard') { if (this.dashboardStale) this.loadData(); else this.renderDashboard(); }
       if (name === 'history' && !this.historyLoaded) this.loadHistory();
     },
 
@@ -1162,6 +1167,9 @@
         self.records = res.records || [];
         self.specialties = res.specialties || [];
         self.generatedAt = res.generatedAt;
+        self.dashboard = res.dashboard || null;
+        self.dashboardStale = false;
+        if (!U.$('#tab-dashboard').hidden) self.renderDashboard();
         self.recomputeStats();
         self.fillFilterOptions();
         self.applyFilters(true);
@@ -1417,6 +1425,7 @@
             else UI.toast('warning', 'Notificação não enviada', res.notification.error);
           }
           if (self.historyLoaded) self.loadHistory(true);
+          self.dashboardStale = true;
           return self.call('adminGetRequest', rec.protocol).then(function (data) { self.renderDetail(modal, data); });
         }).catch(function (err) {
           UI.setBusy(btn, false);
@@ -1429,6 +1438,127 @@
           }
         });
       });
+    },
+
+    // ---------- Dashboard ----------
+    bindDashboard: function () {
+      var self = this;
+      var root = U.$('#tab-dashboard');
+      var tip = document.createElement('div');
+      tip.className = 'chart-tip';
+      tip.hidden = true;
+      document.body.appendChild(tip);
+      var place = function (x, y) {
+        var w = tip.offsetWidth, h = tip.offsetHeight;
+        var left = Math.min(window.innerWidth - w - 8, Math.max(8, x + 14));
+        var top = y - h - 12 < 8 ? y + 16 : y - h - 12;
+        tip.style.left = left + 'px'; tip.style.top = top + 'px';
+      };
+      var show = function (el, x, y) {
+        tip.innerHTML = '<div>' + U.esc(el.dataset.tipLabel) + '</div><b>' + U.esc(el.dataset.tipValue) + '</b>';
+        tip.hidden = false;
+        place(x, y);
+      };
+      root.addEventListener('mouseover', function (ev) { var el = ev.target.closest('[data-tip-label]'); if (el) show(el, ev.clientX, ev.clientY); });
+      root.addEventListener('mousemove', function (ev) { if (!tip.hidden) place(ev.clientX, ev.clientY); });
+      root.addEventListener('mouseout', function (ev) {
+        var el = ev.target.closest('[data-tip-label]');
+        if (el && !el.contains(ev.relatedTarget)) tip.hidden = true;
+      });
+      root.addEventListener('focusin', function (ev) {
+        var el = ev.target.closest('[data-tip-label]');
+        if (el) { var r = el.getBoundingClientRect(); show(el, r.left + r.width / 2, r.top); }
+      });
+      root.addEventListener('focusout', function () { tip.hidden = true; });
+      root.addEventListener('click', function (ev) {
+        var row = ev.target.closest('[data-protocol]');
+        if (row) self.openDetail(row.dataset.protocol);
+      });
+      U.$('#btn-dash-print').addEventListener('click', function () {
+        var done = function () { document.body.classList.remove('print-dashboard'); window.removeEventListener('afterprint', done); };
+        window.addEventListener('afterprint', done);
+        document.body.classList.add('print-dashboard');
+        setTimeout(function () { window.print(); setTimeout(done, 1000); }, 50);
+      });
+    },
+
+    renderDashboard: function () {
+      var d = this.dashboard;
+      if (!d) {
+        U.$('#dash-info').textContent = 'Dados do dashboard indisponíveis. Clique em atualizar.';
+        return;
+      }
+      var k = d.kpis;
+      var pct = function (n, total) { return total ? Math.round((n / total) * 100) + '%' : '0%'; };
+      U.$('#dash-info').textContent = 'Atualizado em ' + d.generatedAt + ' · ' + k.total + ' solicitação(ões) de ' + k.doctors + ' médico(s)';
+
+      var tiles = [
+        { label: 'Total de solicitações', value: k.total, icon: 'assignment', cls: 'stat-total', note: k['Pendente'] + ' pendente(s) de análise' },
+        { label: 'Taxa de aprovação', value: k.approvalRate == null ? '—' : Math.round(k.approvalRate * 100) + '%', icon: 'task_alt', cls: 'stat-aprovada', note: 'Aprovadas + concluídas sobre as decididas' },
+        { label: 'Próximos 30 dias', value: k.upcoming30, icon: 'event_upcoming', cls: 'stat-pendente', note: 'Bloqueios pendentes ou aprovados' },
+        { label: 'Dias de agenda bloqueados', value: k.blockedDays, icon: 'event_busy', cls: 'stat-concluida', note: 'Somente solicitações aprovadas/concluídas' },
+        { label: 'Médicos solicitantes', value: k.doctors, icon: 'stethoscope', cls: 'stat-medicos', note: 'CRMs distintos' }
+      ];
+      U.$('#dash-kpis').innerHTML = tiles.map(function (t) {
+        return '<div class="stat ' + t.cls + '"><div class="stat-top">' + U.esc(t.label) + '<span class="stat-icon">' + U.icon(t.icon) + '</span></div>' +
+          '<div class="stat-value">' + U.esc(t.value) + '</div><div class="stat-note">' + U.esc(t.note) + '</div></div>';
+      }).join('');
+
+      var card = function (title, sub, inner) {
+        return '<div class="card"><div class="chart-title">' + U.esc(title) + '</div><div class="chart-sub">' + U.esc(sub) + '</div>' + inner + '</div>';
+      };
+      var hbars = function (items, unit) {
+        var total = items.reduce(function (a, x) { return a + x.value; }, 0);
+        var max = Math.max.apply(null, items.map(function (x) { return x.value; }).concat([0]));
+        if (!total) return '<div class="chart-empty">Sem dados ainda.</div>';
+        return '<ul class="hbars">' + items.map(function (x) {
+          return '<li class="hbar" tabindex="0" data-tip-label="' + U.esc(x.label) + '" data-tip-value="' + x.value + ' ' + unit + ' · ' + pct(x.value, total) + '">' +
+            '<span class="hbar-label">' + U.esc(x.label) + '</span>' +
+            '<span class="hbar-track">' + (x.value ? '<span class="hbar-fill" style="width:' + ((x.value / max) * 100).toFixed(1) + '%"></span>' : '') + '</span>' +
+            '<span class="hbar-value">' + x.value + '</span></li>';
+        }).join('') + '</ul>';
+      };
+      var columns = function (items) {
+        var max = Math.max.apply(null, items.map(function (x) { return x.value; }).concat([0]));
+        if (!max) return '<div class="chart-empty">Sem solicitações nos últimos 12 meses.</div>';
+        var top = max <= 4 ? max : Math.ceil(max / 4) * 4;
+        var lines = [0, top / 2, top].map(function (v, i) {
+          return '<div class="gl' + (i === 0 ? ' base' : '') + '" style="top:' + (100 - (v / top) * 100) + '%"><span>' + (Number.isInteger(v) ? v : '') + '</span></div>';
+        }).join('');
+        return '<div class="vchart"><div class="vchart-grid">' + lines + '</div><div class="vbars">' + items.map(function (x) {
+          return '<div class="vbar" tabindex="0" data-tip-label="' + U.esc(x.label) + '" data-tip-value="' + x.value + ' solicitação(ões)">' +
+            '<div class="vbar-plot"><div class="vbar-fill" style="height:' + ((x.value / top) * 100).toFixed(1) + '%"></div></div>' +
+            '<div class="vbar-label">' + U.esc(x.label) + '</div></div>';
+        }).join('') + '</div></div>';
+      };
+
+      U.$('#dash-charts').innerHTML =
+        card('Solicitações por mês', 'Últimos 12 meses, pela data da solicitação', columns(d.byMonth)) +
+        card('Solicitações por status', 'Situação atual de todas as solicitações', hbars(d.byStatus, 'solicitação(ões)')) +
+        card('Por especialidade', 'Especialidades com mais solicitações', hbars(d.bySpecialty, 'solicitação(ões)')) +
+        card('Motivos de bloqueio', 'Motivos informados pelos médicos', hbars(d.byReason, 'solicitação(ões)')) +
+        card('Tipo de atendimento', 'Consultas, exames ou ambos', hbars(d.byType, 'solicitação(ões)')) +
+        card('Canal de envio', 'Uma solicitação pode usar os dois canais', hbars(d.byChannel, 'envio(s)'));
+
+      var upcoming = d.upcoming.length
+        ? '<div class="table-wrap"><table class="table responsive table-compact"><thead><tr><th>Protocolo</th><th>Médico</th><th>Período</th><th>Tipo</th><th>Status</th></tr></thead><tbody>' +
+          d.upcoming.map(function (u) {
+            return '<tr class="clickable" tabindex="0" data-protocol="' + U.esc(u.protocol) + '"><td data-label="Protocolo"><span class="mono">' + U.esc(u.protocol) + '</span></td>' +
+              '<td data-label="Médico"><div class="cell-stack"><div class="cell-main">' + U.esc(u.name) + '</div><div class="cell-sub">' + U.esc(u.specialty) + '</div></div></td>' +
+              '<td data-label="Período"><div class="cell-stack"><div>' + U.esc(u.period) + '</div><div class="cell-sub">' + U.esc(u.hours) + '</div></div></td>' +
+              '<td data-label="Tipo">' + U.esc(u.type) + '</td><td data-label="Status">' + U.badge(u.status) + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+        : '<div class="chart-empty">Nenhum bloqueio futuro.</div>';
+      var doctors = d.topDoctors.length
+        ? '<div class="table-wrap"><table class="table responsive table-compact"><thead><tr><th>Médico</th><th>Especialidade</th><th>Solicitações</th><th>Dias aprovados</th></tr></thead><tbody>' +
+          d.topDoctors.map(function (m) {
+            return '<tr><td data-label="Médico"><div class="cell-stack"><div class="cell-main">' + U.esc(m.name) + '</div><div class="cell-sub">CRM ' + U.esc(m.crm) + '</div></div></td>' +
+              '<td data-label="Especialidade">' + U.esc(m.specialty) + '</td><td data-label="Solicitações"><b>' + m.total + '</b></td><td data-label="Dias aprovados">' + m.approvedDays + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+        : '<div class="chart-empty">Nenhuma solicitação registrada.</div>';
+      U.$('#dash-tables').innerHTML =
+        card('Próximos bloqueios', 'Pendentes e aprovados, por data de início (clique para abrir)', upcoming) +
+        card('Médicos com mais solicitações', 'Top 10 por número de solicitações', doctors);
     },
 
     // ---------- Histórico geral ----------

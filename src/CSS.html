@@ -495,6 +495,48 @@ body.modal-open { overflow: hidden; }
   .protocol-box .value { font-size: 20px; }
 }
 
+/* ---------------------------------------------------------------- Dashboard do painel */
+.dash-kpis .stat { cursor: default; }
+.stat-medicos .stat-icon { background: var(--primary-100); color: var(--primary-700); }
+@media (max-width: 520px) { .hbar { grid-template-columns: minmax(80px, 46%) 1fr 32px; gap: 8px; } }
+.dash-kpis .stat:hover { border-color: var(--gray-200); box-shadow: var(--shadow-sm); }
+.stat-note { font-size: 12px; color: var(--gray-500); }
+.dash-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 900px) { .dash-grid { grid-template-columns: 1fr 1fr; } }
+.dash-grid .card { margin-bottom: 0; }
+.dash-tables { margin-top: 16px; }
+.chart-title { font-weight: 700; font-size: 15px; color: var(--gray-900); }
+.chart-sub { font-size: 12.5px; color: var(--gray-500); margin: 2px 0 14px; }
+.chart-empty { color: var(--gray-500); font-size: 13.5px; padding: 24px 0; text-align: center; }
+:root { --chart-1: #257de0; --chart-grid: #e6e6e6; --chart-axis: #bdbdbd; }
+/* Barras horizontais ordenadas */
+.hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hbar { display: grid; grid-template-columns: minmax(90px, 38%) 1fr 44px; align-items: center; gap: 10px; padding: 4px 6px; border-radius: 8px; cursor: default; }
+.hbar:hover, .hbar:focus { background: var(--gray-50); outline: none; }
+.hbar-label { font-size: 13px; color: var(--gray-700); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbar-track { height: 14px; position: relative; border-left: 1px solid var(--chart-axis); }
+.hbar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--chart-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+.hbar-value { font-size: 13px; font-weight: 700; color: var(--gray-900); text-align: right; font-variant-numeric: tabular-nums; }
+/* Colunas (série temporal) */
+.vchart { position: relative; height: 210px; margin-left: 30px; }
+.vchart-grid { position: absolute; inset: 0 0 24px 0; }
+.vchart-grid .gl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--chart-grid); }
+.vchart-grid .gl.base { border-top-color: var(--chart-axis); }
+.vchart-grid .gl span { position: absolute; left: -30px; top: -8px; width: 24px; text-align: right; font-size: 11px; color: var(--gray-500); font-variant-numeric: tabular-nums; }
+.vbars { position: absolute; inset: 0; display: flex; gap: 2px; align-items: stretch; }
+.vbar { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; cursor: default; border-radius: 6px; }
+.vbar:hover, .vbar:focus { background: var(--gray-50); outline: none; }
+.vbar-plot { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 0; }
+.vbar-fill { width: 58%; max-width: 30px; background: var(--chart-1); border-radius: 4px 4px 0 0; }
+.vbar-label { height: 24px; line-height: 24px; font-size: 11px; color: var(--gray-500); white-space: nowrap; }
+@media (max-width: 520px) { .vbar-label { font-size: 9.5px; } .vbar:nth-child(odd) .vbar-label { visibility: hidden; } }
+.chart-tip {
+  position: fixed; z-index: 2500; pointer-events: none; background: #191919; color: #fff; font-size: 12.5px;
+  padding: 7px 10px; border-radius: 8px; box-shadow: var(--shadow-lg); max-width: 260px; line-height: 1.4;
+}
+.chart-tip b { font-variant-numeric: tabular-nums; }
+.table-compact td, .table-compact th { padding: 9px 12px; }
+
 /* ---------------------------------------------------------------- Impressão */
 #print-area { display: none; }
 @media print {
@@ -505,6 +547,9 @@ body.modal-open { overflow: hidden; }
   .container { margin: 12px 0 0; padding: 0; max-width: none; }
   .card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
   body.print-report > *:not(#print-area) { display: none !important; }
+  body.print-dashboard .tabs, body.print-dashboard #tab-dashboard .toolbar-actions, body.print-dashboard .app-header .header-actions { display: none !important; }
+  body.print-dashboard .dash-grid { grid-template-columns: 1fr 1fr; }
+  body.print-dashboard .stats { grid-template-columns: repeat(4, 1fr); }
   body.print-report #print-area { display: block; }
   #print-area table { width: 100%; border-collapse: collapse; font-size: 9pt; }
   #print-area th, #print-area td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; }

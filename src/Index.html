@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=block">
+  <?!= include('CSS'); ?>
+</head>
+<body class="form-body" data-page="form">
+
+  <!-- Cabeçalho com espaço para a logomarca -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo" id="brand-logo" aria-hidden="true"><span class="icon">local_hospital</span></div>
+        <div class="brand-text">
+          <div class="brand-name" id="brand-name"><?= clinicName ?></div>
+          <div class="brand-sub" id="brand-sub"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="main">
+
+    <!-- ============================ FORMULÁRIO ============================ -->
+    <section id="view-form" aria-labelledby="form-title">
+      <div class="card intro">
+        <div class="card-icon"><span class="icon">event_busy</span></div>
+        <div>
+          <h1 id="form-title">Solicitação de bloqueio de agenda</h1>
+          <p>Informe com antecedência os dias e horários em que não poderá realizar consultas ou exames.
+            Leva cerca de 2 minutos. Campos com <span style="color:var(--danger);font-weight:700">*</span> são obrigatórios.</p>
+          <div class="intro-links">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-check-status">
+              <span class="icon">manage_search</span> Consultar andamento de protocolo
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <form id="request-form" novalidate autocomplete="on">
+        <div id="form-sections"></div>
+
+        <!-- Armadilha anti-robô (não preencher) -->
+        <div class="hp-field" aria-hidden="true">
+          <label for="hp-website">Website</label>
+          <input type="text" id="hp-website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+
+        <div class="card submit-card">
+          <div class="card-header">
+            <div class="card-icon"><span class="icon">send</span></div>
+            <div>
+              <div class="card-title">Envio da solicitação</div>
+              <div class="card-desc">Escolha como deseja encaminhar ao setor responsável. A solicitação é registrada em ambos os casos.</div>
+            </div>
+          </div>
+
+          <div class="timestamp">
+            <span class="icon">schedule</span>
+            <span>Data e horário da solicitação (automático): <strong id="live-clock">—</strong></span>
+          </div>
+
+          <label class="checkbox-line mt-2">
+            <input type="checkbox" id="remember-me">
+            <span>Lembrar meus dados profissionais (nome, CRM, especialidade, telefone e e-mail) <b>somente neste dispositivo</b>.</span>
+          </label>
+
+          <div class="notice warning mt-2">
+            <span class="icon">shield_person</span>
+            <span><b>Privacidade (LGPD):</b> não informe nomes, documentos ou dados de pacientes, nem detalhes sobre a sua saúde.
+              O registro da solicitação <b>não</b> significa aprovação automática do bloqueio.</span>
+          </div>
+
+          <div class="submit-actions">
+            <button type="button" class="btn btn-whatsapp btn-lg" id="btn-whatsapp" data-channel="whatsapp">
+              <span class="icon">chat</span> Enviar por WhatsApp
+            </button>
+            <button type="button" class="btn btn-primary btn-lg" id="btn-email" data-channel="email">
+              <span class="icon">mail</span> Enviar por e-mail
+            </button>
+          </div>
+          <p class="channel-hint" id="channel-hint"></p>
+        </div>
+      </form>
+    </section>
+
+    <!-- ============================ CONFIRMAÇÃO ============================ -->
+    <section id="view-confirmation" hidden aria-live="polite"></section>
+  </main>
+
+  <footer class="app-footer" id="app-footer"></footer>
+
+  <!-- Elementos globais de interface -->
+  <div class="loader" id="loader" hidden role="status" aria-live="assertive">
+    <div class="loader-box"><div class="spinner"></div><div class="loader-text" id="loader-text">Carregando...</div></div>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div id="modal-root"></div>
+
+  <script>window.BOOT = <?!= bootstrap ?>;</script>
+  <?!= include('JavaScript'); ?>
+</body>
+</html>

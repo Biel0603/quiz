@@ -1,0 +1,1560 @@
+<script>
+/* =============================================================================
+   JavaScript.html — Lógica do navegador (formulário do médico e painel)
+   Módulos:
+     1. Utilitários            5. Identidade visual (logo, rodapé)
+     2. Comunicação (API)      6. Formulário do médico (FormApp)
+     3. Interface (UI)         7. Painel administrativo (AdminApp)
+     4. Esquema e validação    8. Inicialização
+   Observação: nenhuma credencial ou configuração privada existe neste arquivo.
+   Toda validação aqui é repetida no servidor (Code.gs).
+   ============================================================================= */
+(function () {
+  'use strict';
+
+  var BOOT = window.BOOT || {};
+
+  // ===========================================================================
+  // 1. UTILITÁRIOS
+  // ===========================================================================
+  var U = {
+    $: function (sel, root) { return (root || document).querySelector(sel); },
+    $$: function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); },
+
+    esc: function (s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    },
+
+    icon: function (name, extra) {
+      return '<span class="icon ' + (extra || '') + '" aria-hidden="true">' + U.esc(name) + '</span>';
+    },
+
+    uuid: function () {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      var b = new Uint8Array(16);
+      (window.crypto || window.msCrypto).getRandomValues(b);
+      b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+      var h = Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+      return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+    },
+
+    todayISO: function () {
+      try {
+        return new Intl.DateTimeFormat('en-CA', { timeZone: BOOT.timezone || 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      } catch (e) { return BOOT.today; }
+    },
+    nowHM: function () {
+      try {
+        return new Intl.DateTimeFormat('pt-BR', { timeZone: BOOT.timezone || 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+      } catch (e) { return ''; }
+    },
+    addDaysISO: function (iso, days) {
+      var p = iso.split('-');
+      return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + days)).toISOString().slice(0, 10);
+    },
+    diffDaysISO: function (a, b) {
+      var pa = a.split('-'), pb = b.split('-');
+      return Math.round((Date.UTC(+pb[0], +pb[1] - 1, +pb[2]) - Date.UTC(+pa[0], +pa[1] - 1, +pa[2])) / 86400000);
+    },
+    isoToBR: function (iso) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+      return m ? m[3] + '/' + m[2] + '/' + m[1] : String(iso || '');
+    },
+    brToISO: function (br) {
+      var m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(String(br || ''));
+      return m ? m[3] + '-' + m[2] + '-' + m[1] : '';
+    },
+    isValidISODate: function (s) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+      if (!m) return false;
+      var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+      return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] && +m[1] >= 2000 && +m[1] <= 2100;
+    },
+    isValidEmail: function (s) {
+      return /^[A-Za-z0-9][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(String(s || '').trim());
+    },
+    formatPhone: function (s) {
+      var d = String(s || '').replace(/\D/g, '');
+      if (d.length > 11 && d.indexOf('55') === 0) d = d.slice(2);
+      d = d.slice(0, 11);
+      if (d.length <= 2) return d.length ? '(' + d : '';
+      if (d.length <= 6) return '(' + d.slice(0, 2) + ') ' + d.slice(2);
+      if (d.length <= 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+      return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+    },
+    normalizeSearch: function (s) {
+      return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+    },
+    statusKey: function (status) {
+      return U.normalizeSearch(status).replace(/[^a-z]/g, '') || 'neutral';
+    },
+    badge: function (status, label) {
+      return '<span class="badge badge-' + U.statusKey(status) + '">' + U.esc(label || status || '—') + '</span>';
+    },
+    debounce: function (fn, ms) {
+      var t;
+      return function () { var a = arguments, self = this; clearTimeout(t); t = setTimeout(function () { fn.apply(self, a); }, ms); };
+    },
+    copyText: function (text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text).catch(function () { return U.copyFallback(text); });
+      }
+      return Promise.resolve(U.copyFallback(text));
+    },
+    copyFallback: function (text) {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (!ok) throw new Error('copy');
+      return true;
+    },
+    // Armazenamento local protegido (pode estar indisponível em modo privado)
+    store: function (kind) {
+      var s = null;
+      try { s = window[kind]; var k = '__t'; s.setItem(k, '1'); s.removeItem(k); } catch (e) { s = null; }
+      var mem = {};
+      return {
+        get: function (k) { try { var v = s ? s.getItem(k) : mem[k]; return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+        set: function (k, v) { try { var j = JSON.stringify(v); if (s) s.setItem(k, j); else mem[k] = j; } catch (e) { /* ignora */ } },
+        remove: function (k) { try { if (s) s.removeItem(k); else delete mem[k]; } catch (e) { /* ignora */ } }
+      };
+    }
+  };
+
+  // ===========================================================================
+  // 2. COMUNICAÇÃO COM O SERVIDOR (google.script.run → Promise)
+  // ===========================================================================
+  var Api = {
+    call: function (name) {
+      var args = Array.prototype.slice.call(arguments, 1);
+      return new Promise(function (resolve, reject) {
+        if (!window.google || !google.script || !google.script.run) {
+          reject({ code: 'OFFLINE', message: 'Abra o sistema pelo link publicado do Google Apps Script.' });
+          return;
+        }
+        var runner = google.script.run
+          .withSuccessHandler(function (res) {
+            if (res && res.ok) resolve(res.data);
+            else reject((res && res.error) || { code: 'INTERNAL', message: 'Resposta inválida do servidor.' });
+          })
+          .withFailureHandler(function (err) {
+            reject({ code: 'NETWORK', message: 'Falha de comunicação com o servidor. Verifique sua conexão e tente novamente.', raw: err && err.message });
+          });
+        runner[name].apply(runner, args);
+      });
+    }
+  };
+
+  // ===========================================================================
+  // 3. INTERFACE: carregamento, notificações e janelas modais
+  // ===========================================================================
+  var UI = {
+    _loaderCount: 0,
+    loader: {
+      show: function (text) {
+        UI._loaderCount++;
+        U.$('#loader-text').textContent = text || 'Carregando...';
+        U.$('#loader').hidden = false;
+      },
+      hide: function () {
+        UI._loaderCount = Math.max(0, UI._loaderCount - 1);
+        if (!UI._loaderCount) U.$('#loader').hidden = true;
+      }
+    },
+
+    toast: function (type, title, message, timeout) {
+      var icons = { success: 'check_circle', error: 'error', warning: 'warning', info: 'info' };
+      var el = document.createElement('div');
+      el.className = 'toast ' + type;
+      el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+      el.innerHTML = U.icon(icons[type] || 'info', 'fill') +
+        '<div class="toast-body"><div class="toast-title">' + U.esc(title) + '</div>' +
+        (message ? '<div class="toast-msg">' + U.esc(message) + '</div>' : '') + '</div>' +
+        '<button class="toast-close" aria-label="Fechar">' + U.icon('close') + '</button>';
+      var close = function () { el.classList.add('hide'); setTimeout(function () { el.remove(); }, 200); };
+      el.querySelector('.toast-close').addEventListener('click', close);
+      U.$('#toasts').appendChild(el);
+      setTimeout(close, timeout || (type === 'error' ? 8000 : 5000));
+    },
+
+    /**
+     * Abre uma janela modal.
+     * opts: { title, icon, body (HTML), size: 'lg', buttons: [{ label, icon, cls, onClick, id }], onClose }
+     */
+    modal: function (opts) {
+      var root = U.$('#modal-root');
+      var backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop';
+      var titleId = 'm-' + Math.random().toString(36).slice(2);
+      backdrop.innerHTML =
+        '<div class="modal ' + (opts.size === 'lg' ? 'modal-lg' : '') + '" role="dialog" aria-modal="true" aria-labelledby="' + titleId + '">' +
+        '<div class="modal-header">' + (opts.icon ? '<div class="card-icon">' + U.icon(opts.icon) + '</div>' : '') +
+        '<div class="modal-title" id="' + titleId + '">' + U.esc(opts.title || '') + '</div>' +
+        '<button class="btn btn-ghost btn-icon" data-close aria-label="Fechar">' + U.icon('close') + '</button></div>' +
+        '<div class="modal-body"></div>' +
+        (opts.buttons && opts.buttons.length ? '<div class="modal-footer"></div>' : '') + '</div>';
+      var body = backdrop.querySelector('.modal-body');
+      if (typeof opts.body === 'string') body.innerHTML = opts.body; else if (opts.body) body.appendChild(opts.body);
+      var footer = backdrop.querySelector('.modal-footer');
+      (opts.buttons || []).forEach(function (b) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn ' + (b.cls || 'btn-ghost');
+        if (b.id) btn.id = b.id;
+        btn.innerHTML = (b.icon ? U.icon(b.icon) : '') + '<span>' + U.esc(b.label) + '</span>';
+        btn.addEventListener('click', function () { b.onClick ? b.onClick(api, btn) : api.close(); });
+        footer.appendChild(btn);
+      });
+      var previousFocus = document.activeElement;
+      var onKey = function (ev) { if (ev.key === 'Escape') api.close(); };
+      var api = {
+        el: backdrop, body: body,
+        close: function () {
+          if (!backdrop.parentNode) return;
+          backdrop.remove();
+          document.removeEventListener('keydown', onKey);
+          if (!root.children.length) document.body.classList.remove('modal-open');
+          if (previousFocus && previousFocus.focus) try { previousFocus.focus(); } catch (e) { /* ignora */ }
+          if (opts.onClose) opts.onClose();
+        }
+      };
+      backdrop.addEventListener('mousedown', function (ev) { if (ev.target === backdrop) api.close(); });
+      backdrop.querySelector('[data-close]').addEventListener('click', api.close);
+      document.addEventListener('keydown', onKey);
+      root.appendChild(backdrop);
+      document.body.classList.add('modal-open');
+      var focusable = backdrop.querySelector('.modal-body input, .modal-body select, .modal-body textarea, .modal-footer .btn-primary');
+      setTimeout(function () { (focusable || backdrop.querySelector('[data-close]')).focus(); }, 30);
+      return api;
+    },
+
+    confirm: function (opts) {
+      return new Promise(function (resolve) {
+        var done = false;
+        var m = UI.modal({
+          title: opts.title, icon: opts.icon || 'help',
+          body: '<p>' + U.esc(opts.message) + '</p>',
+          onClose: function () { if (!done) resolve(false); },
+          buttons: [
+            { label: opts.cancelLabel || 'Cancelar', cls: 'btn-ghost' },
+            { label: opts.confirmLabel || 'Confirmar', cls: opts.danger ? 'btn-danger' : 'btn-primary', icon: opts.confirmIcon || 'check',
+              onClick: function (api) { done = true; resolve(true); api.close(); } }
+          ]
+        });
+        return m;
+      });
+    },
+
+    closeAllModals: function () { U.$('#modal-root').innerHTML = ''; document.body.classList.remove('modal-open'); },
+
+    setBusy: function (btn, busy, text) {
+      if (!btn) return;
+      if (busy) {
+        btn.dataset.html = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner spinner-sm"></span><span>' + U.esc(text || 'Aguarde...') + '</span>';
+      } else if (btn.dataset.html) {
+        btn.disabled = false;
+        btn.innerHTML = btn.dataset.html;
+      }
+    }
+  };
+
+  // ===========================================================================
+  // 4. ESQUEMA DO FORMULÁRIO E VALIDAÇÃO (espelha as regras do servidor)
+  // ===========================================================================
+  var Schema = {
+    fields: BOOT.fields || [],
+    roles: BOOT.roles || {},
+    get: function (id) { return Schema.fields.filter(function (f) { return f.id === id; })[0] || null; },
+    conditionMet: function (cond, values) {
+      if (!cond) return false;
+      var v = values[cond.field];
+      return Array.isArray(cond.equals) ? cond.equals.indexOf(v) !== -1 : v === cond.equals;
+    },
+    hidden: function (f, values) { return Schema.conditionMet(f.hideWhen, values); },
+    required: function (f, values) {
+      if (Schema.hidden(f, values)) return false;
+      return f.required === true || Schema.conditionMet(f.requiredWhen, values);
+    },
+    normalize: function (f, raw) {
+      if (f.type === 'checkbox') return raw === true;
+      var s = raw == null ? '' : String(raw);
+      s = f.type === 'textarea' ? s.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n') : s.replace(/\s+/g, ' ');
+      s = s.trim();
+      if (f.transform === 'crm') s = s.toUpperCase().replace(/\s+/g, '').replace(/[\/.]/g, '-').replace(/^CRM-?/, '');
+      if (f.transform === 'email') s = s.toLowerCase();
+      if (f.transform === 'phone') s = U.formatPhone(s);
+      return s;
+    },
+    optionValues: function (f) { return (f.options || []).map(function (o) { return o.value; }); },
+
+    validateField: function (f, values) {
+      var v = values[f.id];
+      var req = Schema.required(f, values);
+      if (f.type === 'checkbox') return req && !v ? 'Marque esta opção para continuar.' : null;
+      if (!v) return req ? 'Campo obrigatório.' : null;
+      if (f.minLength && v.length < f.minLength) return 'Informe ao menos ' + f.minLength + ' caracteres.';
+      if (f.maxLength && v.length > f.maxLength) return 'Máximo de ' + f.maxLength + ' caracteres.';
+      switch (f.type) {
+        case 'email': if (!U.isValidEmail(v)) return 'Informe um e-mail válido.'; break;
+        case 'tel': var d = v.replace(/\D/g, ''); if (d.length < 10 || d.length > 11) return 'Informe o telefone com DDD. Ex.: (11) 91234-5678'; break;
+        case 'date': if (!U.isValidISODate(v)) return 'Data inválida.'; break;
+        case 'time': if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return 'Horário inválido.'; break;
+        case 'select': case 'radio': if (Schema.optionValues(f).indexOf(v) === -1) return 'Selecione uma opção válida.'; break;
+      }
+      if (f.pattern && !new RegExp(f.pattern).test(v)) return f.patternMessage || 'Formato inválido.';
+      return null;
+    },
+
+    businessRules: function (values) {
+      var R = Schema.roles, rules = BOOT.rules || {}, errors = {};
+      var today = U.todayISO();
+      var start = values[R.startDate], end = values[R.endDate];
+      if (start && end && U.isValidISODate(start) && U.isValidISODate(end)) {
+        var minAdv = rules.minAdvanceDays || 0;
+        var minStart = U.addDaysISO(today, minAdv);
+        if (start < minStart) {
+          errors[R.startDate] = minAdv
+            ? 'É necessária antecedência mínima de ' + minAdv + ' dia(s): use a partir de ' + U.isoToBR(minStart) + '.'
+            : 'A data inicial não pode estar no passado.';
+        }
+        if (end < start) errors[R.endDate] = 'A data final não pode ser anterior à data inicial.';
+        if (end >= start && rules.maxRangeDays && U.diffDaysISO(start, end) + 1 > rules.maxRangeDays) {
+          errors[R.endDate] = 'O período máximo por solicitação é de ' + rules.maxRangeDays + ' dias.';
+        }
+      }
+      if (Schema.get(R.fullDay) && !values[R.fullDay]) {
+        var st = values[R.startTime], et = values[R.endTime];
+        if (st && et && et <= st) errors[R.endTime] = 'O horário final deve ser posterior ao horário inicial.';
+        if (start === today && et && !errors[R.endTime] && et <= U.nowHM()) errors[R.endTime] = 'Este horário de hoje já passou.';
+      }
+      var ret = values[R.returnDate];
+      if (ret && end && ret < end) errors[R.returnDate] = 'A previsão de retorno não pode ser anterior à data final do bloqueio.';
+      return errors;
+    },
+
+    validateAll: function (values) {
+      var errors = {};
+      Schema.fields.forEach(function (f) { var m = Schema.validateField(f, values); if (m) errors[f.id] = m; });
+      if (!Object.keys(errors).length) {
+        var b = Schema.businessRules(values);
+        Object.keys(b).forEach(function (k) { errors[k] = b[k]; });
+      }
+      return errors;
+    },
+
+    displayValue: function (f, v) {
+      if (f.type === 'checkbox') return v ? 'Sim' : 'Não';
+      if (f.type === 'date') return U.isoToBR(v);
+      return v;
+    },
+
+    /** Resumo agrupado por seção (para revisão e impressão). */
+    summary: function (displayValues) {
+      return (BOOT.sections || []).map(function (s) {
+        var items = Schema.fields.filter(function (f) { return f.section === s.id; })
+          .filter(function (f) { var v = displayValues[f.id]; return v !== '' && v != null; })
+          .map(function (f) { return { label: f.label, value: displayValues[f.id] }; });
+        return { title: s.title, icon: s.icon, items: items };
+      }).filter(function (s) { return s.items.length; });
+    },
+
+    summaryHtml: function (summary) {
+      return summary.map(function (s) {
+        return '<div class="summary-section"><div class="summary-title">' + U.icon(s.icon || 'info') + U.esc(s.title) + '</div>' +
+          '<dl class="summary-list">' + s.items.map(function (it) {
+            return '<div class="summary-row"><dt>' + U.esc(it.label) + '</dt><dd>' + U.esc(it.value) + '</dd></div>';
+          }).join('') + '</dl></div>';
+      }).join('');
+    },
+
+    periodText: function (v) {
+      var R = Schema.roles;
+      var s = v[R.startDate] || '', e = v[R.endDate] || '';
+      return s && e && s !== e ? s + ' a ' + e : (s || e);
+    },
+    hoursText: function (v) {
+      var R = Schema.roles;
+      if (v[R.fullDay] === 'Sim') return 'Dia inteiro';
+      return v[R.startTime] && v[R.endTime] ? v[R.startTime] + ' às ' + v[R.endTime] : '';
+    }
+  };
+
+  // ===========================================================================
+  // 5. IDENTIDADE VISUAL
+  // ===========================================================================
+  function renderBrand() {
+    var c = BOOT.clinic || {};
+    U.$$('#brand-logo, #login-logo').forEach(function (box) {
+      if (!c.logoUrl) return;
+      var img = new Image();
+      img.alt = 'Logomarca ' + (c.name || '');
+      img.onload = function () { box.innerHTML = ''; box.appendChild(img); };
+      img.referrerPolicy = 'no-referrer';
+      img.src = c.logoUrl;
+    });
+    var sub = U.$('#brand-sub');
+    if (sub) sub.textContent = c.subtitle || '';
+    var footer = U.$('#app-footer');
+    if (footer) {
+      footer.innerHTML = U.esc(c.footer || '') +
+        (c.phone ? ' · ' + U.icon('call') + ' ' + U.esc(c.phone) : '') +
+        '<div class="mt-1">' + U.icon('lock') + ' Dados tratados conforme a LGPD, apenas para a gestão de agendas.</div>';
+    }
+  }
+
+  // ===========================================================================
+  // 6. FORMULÁRIO DO MÉDICO
+  // ===========================================================================
+  var FormApp = {
+    REMEMBER_KEY: 'blq.medico.v1',
+    store: U.store('localStorage'),
+    submissionId: null,
+    busy: false,
+    lastResult: null,
+    lastValues: null,
+
+    init: function () {
+      renderBrand();
+      this.form = U.$('#request-form');
+      this.renderSections();
+      this.setupChannels();
+      this.loadRemembered();
+      this.applyConditions();
+      this.updateDateLimits();
+      this.bindEvents();
+      this.startClock();
+      this.submissionId = U.uuid();
+    },
+
+    // ---------- Renderização dinâmica a partir do esquema ----------
+    renderSections: function () {
+      var self = this;
+      U.$('#form-sections').innerHTML = (BOOT.sections || []).map(function (s) {
+        var fields = Schema.fields.filter(function (f) { return f.section === s.id; });
+        if (!fields.length) return '';
+        return '<div class="card"><div class="card-header"><div class="card-icon">' + U.icon(s.icon || 'description') + '</div>' +
+          '<div><div class="card-title">' + U.esc(s.title) + '</div>' +
+          (s.description ? '<div class="card-desc">' + U.esc(s.description) + '</div>' : '') + '</div></div>' +
+          '<div class="grid">' + fields.map(function (f) { return self.renderField(f); }).join('') + '</div></div>';
+      }).join('');
+    },
+
+    renderField: function (f) {
+      var id = 'f-' + f.id;
+      var errId = 'err-' + f.id;
+      var helpId = 'help-' + f.id;
+      var describedBy = errId + (f.help && f.type !== 'checkbox' ? ' ' + helpId : '');
+      var common = ' id="' + id + '" name="' + U.esc(f.id) + '" aria-describedby="' + describedBy + '"';
+      var label = '<label for="' + id + '">' + U.esc(f.label) + '<span class="req-mark" aria-hidden="true">*</span></label>';
+      var control = '';
+      switch (f.type) {
+        case 'select':
+          control = '<select class="select"' + common + '><option value="">Selecione...</option>' +
+            (f.options || []).map(function (o) { return '<option value="' + U.esc(o.value) + '">' + U.esc(o.label) + '</option>'; }).join('') + '</select>';
+          break;
+        case 'radio':
+          label = '<div class="field-label" id="lbl-' + f.id + '">' + U.esc(f.label) + '<span class="req-mark" aria-hidden="true">*</span></div>';
+          control = '<div class="choice-group" role="radiogroup" aria-labelledby="lbl-' + f.id + '" aria-describedby="' + describedBy + '">' +
+            (f.options || []).map(function (o, i) {
+              return '<label class="choice"><input type="radio" name="' + U.esc(f.id) + '" value="' + U.esc(o.value) + '"' + (i === 0 ? ' id="' + id + '"' : '') + '>' +
+                '<span>' + (o.icon ? U.icon(o.icon) : '') + U.esc(o.label) + '</span></label>';
+            }).join('') + '</div>';
+          break;
+        case 'checkbox':
+          label = '';
+          control = '<label class="switch" for="' + id + '"><input type="checkbox"' + common + '><span class="track"></span>' +
+            '<span class="switch-text">' + U.esc(f.label) + (f.help ? '<small>' + U.esc(f.help) + '</small>' : '') + '</span></label>';
+          break;
+        case 'textarea':
+          control = '<textarea class="textarea" rows="4"' + common + (f.maxLength ? ' maxlength="' + f.maxLength + '"' : '') +
+            (f.placeholder ? ' placeholder="' + U.esc(f.placeholder) + '"' : '') + '></textarea>' +
+            (f.maxLength ? '<div class="char-count" data-count-for="' + f.id + '">0/' + f.maxLength + '</div>' : '');
+          break;
+        default:
+          var type = { email: 'email', tel: 'tel', date: 'date', time: 'time' }[f.type] || 'text';
+          control = '<input class="input" type="' + type + '"' + common +
+            (f.maxLength ? ' maxlength="' + f.maxLength + '"' : '') +
+            (f.placeholder ? ' placeholder="' + U.esc(f.placeholder) + '"' : '') +
+            (f.autocomplete ? ' autocomplete="' + U.esc(f.autocomplete) + '"' : '') +
+            (f.type === 'tel' ? ' inputmode="tel" maxlength="16"' : '') +
+            (f.transform === 'crm' ? ' autocapitalize="characters" spellcheck="false"' : '') +
+            (f.type === 'email' ? ' inputmode="email" spellcheck="false" autocapitalize="off"' : '') + '>';
+      }
+      return '<div class="field field-' + (f.width === 'half' ? 'half' : 'full') + '" data-field="' + U.esc(f.id) + '">' +
+        label + control +
+        (f.help && f.type !== 'checkbox' ? '<div class="help" id="' + helpId + '">' + U.esc(f.help) + '</div>' : '') +
+        '<div class="field-error" id="' + errId + '" role="alert">' + U.icon('error') + '<span></span></div></div>';
+    },
+
+    setupChannels: function () {
+      var ch = BOOT.channels || {};
+      U.$('#btn-whatsapp').hidden = !ch.whatsapp;
+      U.$('#btn-email').hidden = !ch.email;
+      var actions = U.$('.submit-actions');
+      if (!ch.whatsapp || !ch.email) actions.style.gridTemplateColumns = '1fr';
+      var hint = U.$('#channel-hint');
+      if (!ch.whatsapp && !ch.email) {
+        hint.innerHTML = '<span class="notice danger">' + U.icon('error') + '<span>Os canais de envio ainda não foram configurados. Contate o setor responsável.</span></span>';
+      } else if (ch.whatsapp && ch.email) {
+        hint.textContent = 'WhatsApp: abre a conversa com a mensagem pronta para você confirmar o envio. E-mail: encaminha automaticamente ao setor.';
+      }
+    },
+
+    // ---------- Valores ----------
+    control: function (id) { return this.form.querySelector('[name="' + id + '"]'); },
+
+    rawValues: function () {
+      var self = this, values = {};
+      Schema.fields.forEach(function (f) {
+        if (f.type === 'checkbox') { values[f.id] = !!(self.control(f.id) || {}).checked; return; }
+        if (f.type === 'radio') {
+          var checked = self.form.querySelector('input[name="' + f.id + '"]:checked');
+          values[f.id] = checked ? checked.value : ''; return;
+        }
+        var el = self.control(f.id);
+        values[f.id] = el ? el.value : '';
+      });
+      return values;
+    },
+
+    normalizedValues: function () {
+      var raw = this.rawValues(), values = {};
+      Schema.fields.forEach(function (f) { values[f.id] = Schema.normalize(f, raw[f.id]); });
+      Schema.fields.forEach(function (f) { if (Schema.hidden(f, values)) values[f.id] = f.type === 'checkbox' ? false : ''; });
+      return values;
+    },
+
+    setValue: function (f, v) {
+      if (f.type === 'checkbox') { var c = this.control(f.id); if (c) c.checked = !!v; return; }
+      if (f.type === 'radio') {
+        U.$$('input[name="' + f.id + '"]', this.form).forEach(function (r) { r.checked = r.value === v; });
+        return;
+      }
+      var el = this.control(f.id);
+      if (el) el.value = v == null ? '' : v;
+    },
+
+    // ---------- Regras de exibição ----------
+    applyConditions: function () {
+      var self = this, values = this.rawValues();
+      Schema.fields.forEach(function (f) {
+        var wrap = self.form.querySelector('[data-field="' + f.id + '"]');
+        if (!wrap) return;
+        var hidden = Schema.hidden(f, values);
+        wrap.hidden = hidden;
+        if (hidden) self.clearError(f.id);
+        var req = Schema.required(f, values);
+        wrap.classList.toggle('is-required', req);
+        var el = self.control(f.id);
+        if (el) el.setAttribute('aria-required', req ? 'true' : 'false');
+      });
+    },
+
+    updateDateLimits: function () {
+      var R = Schema.roles, rules = BOOT.rules || {};
+      var minStart = U.addDaysISO(U.todayISO(), rules.minAdvanceDays || 0);
+      var start = this.control(R.startDate), end = this.control(R.endDate), ret = this.control(R.returnDate);
+      if (start) start.min = minStart;
+      if (end) {
+        end.min = (start && start.value) || minStart;
+        if (start && start.value && rules.maxRangeDays) end.max = U.addDaysISO(start.value, rules.maxRangeDays - 1); else end.removeAttribute('max');
+      }
+      if (ret) ret.min = (end && end.value) || (start && start.value) || minStart;
+    },
+
+    // ---------- Erros ----------
+    showError: function (id, msg) {
+      var wrap = this.form.querySelector('[data-field="' + id + '"]');
+      if (!wrap) return;
+      wrap.classList.add('has-error');
+      wrap.querySelector('.field-error span').textContent = msg;
+      var el = this.control(id);
+      if (el) el.setAttribute('aria-invalid', 'true');
+    },
+    clearError: function (id) {
+      var wrap = this.form.querySelector('[data-field="' + id + '"]');
+      if (!wrap) return;
+      wrap.classList.remove('has-error');
+      var el = this.control(id);
+      if (el) el.removeAttribute('aria-invalid');
+    },
+    clearAllErrors: function () { var self = this; Schema.fields.forEach(function (f) { self.clearError(f.id); }); },
+
+    showErrors: function (errors) {
+      var self = this, first = null;
+      this.clearAllErrors();
+      Schema.fields.forEach(function (f) {
+        if (errors[f.id]) { self.showError(f.id, errors[f.id]); if (!first) first = f.id; }
+      });
+      if (first) {
+        var wrap = this.form.querySelector('[data-field="' + first + '"]');
+        if (wrap) wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        var el = this.control(first);
+        if (el && el.focus) setTimeout(function () { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }, 350);
+      }
+    },
+
+    validateOne: function (id) {
+      var f = Schema.get(id);
+      if (!f) return;
+      var values = this.normalizedValues();
+      var msg = Schema.validateField(f, values) || Schema.businessRules(values)[id];
+      if (msg) this.showError(id, msg); else this.clearError(id);
+    },
+
+    validateForm: function () {
+      var values = this.normalizedValues();
+      var errors = Schema.validateAll(values);
+      this.showErrors(errors);
+      return { ok: !Object.keys(errors).length, values: values };
+    },
+
+    // ---------- Eventos ----------
+    bindEvents: function () {
+      var self = this, R = Schema.roles;
+      this.form.addEventListener('input', function (ev) {
+        var t = ev.target, f = Schema.get(t.name);
+        if (!f) return;
+        if (f.transform === 'phone') {
+          var pos = t.value.length;
+          t.value = U.formatPhone(t.value);
+          if (pos === t.value.length) { /* mantém o cursor no fim */ }
+        }
+        if (f.transform === 'crm') t.value = t.value.toUpperCase().replace(/[^0-9A-Z\-\/ ]/g, '');
+        if (f.type === 'textarea' && f.maxLength) {
+          var counter = self.form.querySelector('[data-count-for="' + f.id + '"]');
+          if (counter) counter.textContent = t.value.length + '/' + f.maxLength;
+        }
+        var wrap = self.form.querySelector('[data-field="' + f.id + '"]');
+        if (wrap && wrap.classList.contains('has-error')) self.validateOne(f.id);
+      });
+      this.form.addEventListener('change', function (ev) {
+        var f = Schema.get(ev.target.name);
+        self.applyConditions();
+        self.updateDateLimits();
+        if (!f) return;
+        if (f.type === 'select' || f.type === 'radio' || f.type === 'date' || f.type === 'time' || f.type === 'checkbox') self.validateOne(f.id);
+        // Revalida campos dependentes já marcados com erro
+        [R.startDate, R.endDate, R.returnDate, R.startTime, R.endTime, R.notes].forEach(function (id) {
+          var w = self.form.querySelector('[data-field="' + id + '"]');
+          if (id !== f.id && w && w.classList.contains('has-error')) self.validateOne(id);
+        });
+      });
+      this.form.addEventListener('focusout', function (ev) {
+        var f = Schema.get(ev.target.name);
+        if (f && ev.target.value && f.type !== 'radio' && f.type !== 'checkbox') self.validateOne(f.id);
+      });
+      this.form.addEventListener('submit', function (ev) { ev.preventDefault(); });
+      U.$$('[data-channel]').forEach(function (btn) {
+        btn.addEventListener('click', function () { self.startSubmit(btn.dataset.channel); });
+      });
+      U.$('#btn-check-status').addEventListener('click', function () { self.openStatusQuery(); });
+      U.$('#remember-me').addEventListener('change', function (ev) { if (!ev.target.checked) self.store.remove(self.REMEMBER_KEY); });
+    },
+
+    startClock: function () {
+      var offset = (BOOT.serverTime || Date.now()) - Date.now();
+      var fmt;
+      try {
+        fmt = new Intl.DateTimeFormat('pt-BR', { timeZone: BOOT.timezone || 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      } catch (e) { fmt = null; }
+      var tick = function () {
+        var d = new Date(Date.now() + offset);
+        U.$('#live-clock').textContent = fmt ? fmt.format(d).replace(',', '') : d.toLocaleString('pt-BR');
+      };
+      tick();
+      setInterval(tick, 1000);
+    },
+
+    // ---------- Dados lembrados (opcional, só neste dispositivo) ----------
+    loadRemembered: function () {
+      var self = this, data = this.store.get(this.REMEMBER_KEY);
+      if (!data) return;
+      Schema.fields.forEach(function (f) { if (f.remember && data[f.id] != null) self.setValue(f, data[f.id]); });
+      U.$('#remember-me').checked = true;
+    },
+    persistRemember: function (values) {
+      if (!U.$('#remember-me').checked) { this.store.remove(this.REMEMBER_KEY); return; }
+      var data = {};
+      Schema.fields.forEach(function (f) { if (f.remember) data[f.id] = values[f.id]; });
+      this.store.set(this.REMEMBER_KEY, data);
+    },
+
+    // ---------- Envio ----------
+    startSubmit: function (channel) {
+      if (this.busy) return;
+      var res = this.validateForm();
+      if (!res.ok) {
+        UI.toast('error', 'Verifique o formulário', 'Há campos obrigatórios ou inválidos destacados em vermelho.');
+        return;
+      }
+      this.openReview(channel, res.values);
+    },
+
+    displayValuesOf: function (values) {
+      var d = {};
+      Schema.fields.forEach(function (f) {
+        d[f.id] = Schema.hidden(f, values) ? '' : Schema.displayValue(f, values[f.id]);
+      });
+      return d;
+    },
+
+    openReview: function (channel, values) {
+      var self = this;
+      var isWa = channel === 'whatsapp';
+      var body =
+        '<div class="notice">' + U.icon('fact_check') + '<span>Confira os dados antes de enviar. Após o envio, você receberá um <b>número de protocolo</b>.</span></div>' +
+        '<div class="mt-3">' + Schema.summaryHtml(Schema.summary(this.displayValuesOf(values))) + '</div>' +
+        '<div class="notice warning mt-3">' + U.icon('info') + '<span>A solicitação será registrada com status <b>Pendente</b>. ' +
+        'O bloqueio da agenda <b>só é efetivado após aprovação</b> do setor responsável.' +
+        (isWa ? ' O WhatsApp será aberto com a mensagem pronta: <b>toque em Enviar</b> para concluir.' : '') + '</span></div>';
+      UI.modal({
+        title: 'Revisar e confirmar envio', icon: 'fact_check', body: body,
+        buttons: [
+          { label: 'Voltar e editar', icon: 'edit', cls: 'btn-ghost' },
+          { label: isWa ? 'Confirmar e abrir WhatsApp' : 'Confirmar e enviar e-mail', icon: isWa ? 'chat' : 'send', cls: 'btn-primary',
+            onClick: function (api) { api.close(); self.submit(channel, values); } }
+        ]
+      });
+    },
+
+    /** Abre a aba antes da chamada assíncrona para não ser bloqueada pelo navegador. */
+    preOpenWindow: function () {
+      try {
+        var w = window.open('', '_blank');
+        if (!w) return null;
+        try {
+          w.document.title = 'Abrindo WhatsApp...';
+          w.document.body.innerHTML = '<p style="font-family:Arial,sans-serif;padding:24px;color:#334155">Registrando a solicitação e abrindo o WhatsApp com a mensagem pronta...</p>';
+        } catch (e) { /* ignora */ }
+        return w;
+      } catch (e) { return null; }
+    },
+
+    submit: function (channel, values) {
+      var self = this;
+      if (this.busy) return;
+      this.busy = true;
+      U.$$('[data-channel]').forEach(function (b) { b.disabled = true; });
+      var waWin = channel === 'whatsapp' ? this.preOpenWindow() : null;
+      UI.loader.show(channel === 'email' ? 'Registrando e enviando e-mail...' : 'Registrando solicitação...');
+      Api.call('submitRequest', {
+        submissionId: this.submissionId,
+        channel: channel,
+        data: values,
+        website: U.$('#hp-website').value
+      }).then(function (result) {
+        self.persistRemember(values);
+        self.lastResult = result;
+        self.lastValues = values;
+        result.used = [channel];
+        if (channel === 'whatsapp' && result.whatsapp) result.whatsappOpened = self.navigate(waWin, result.whatsapp.url);
+        self.showConfirmation(result);
+      }).catch(function (err) {
+        if (waWin) try { waWin.close(); } catch (e) { /* ignora */ }
+        self.handleError(err);
+      }).then(function () {
+        UI.loader.hide();
+        self.busy = false;
+        U.$$('[data-channel]').forEach(function (b) { b.disabled = false; });
+      });
+    },
+
+    navigate: function (win, url) {
+      if (!win || win.closed) return false;
+      try { win.opener = null; win.location.href = url; return true; } catch (e) { try { win.close(); } catch (x) { /* ignora */ } return false; }
+    },
+
+    handleError: function (err) {
+      err = err || {};
+      if (err.code === 'VALIDATION' && err.details && err.details.fields) {
+        this.showErrors(err.details.fields);
+        UI.toast('error', 'Verifique o formulário', err.message);
+        return;
+      }
+      if (err.code === 'DUPLICATE') {
+        var p = err.details && err.details.protocol;
+        UI.modal({
+          title: 'Solicitação já registrada', icon: 'content_copy',
+          body: '<div class="notice warning">' + U.icon('warning') + '<span>' + U.esc(err.message) + '</span></div>' +
+            (p ? '<p class="mt-2">Protocolo existente: <span class="mono">' + U.esc(p) + '</span></p>' : ''),
+          buttons: [{ label: 'Entendi', cls: 'btn-primary', icon: 'check' }]
+        });
+        return;
+      }
+      UI.toast('error', 'Não foi possível concluir', err.message || 'Erro inesperado. Tente novamente.');
+    },
+
+    // ---------- Tela de confirmação ----------
+    showConfirmation: function (r) {
+      var self = this, ch = BOOT.channels || {};
+      var used = r.used || [];
+      var channelBlocks = '';
+
+      if (r.email) {
+        if (r.email.sent) {
+          channelBlocks += '<div class="notice success">' + U.icon('mark_email_read') + '<span><b>' +
+            (r.email.alreadySent ? 'Esta solicitação já havia sido enviada por e-mail ao setor responsável.' : 'E-mail enviado com sucesso ao setor responsável.') + '</b>' +
+            (r.email.receiptSent ? ' Um comprovante foi enviado para o seu e-mail.' : '') + '</span></div>';
+        } else {
+          channelBlocks += '<div class="notice danger">' + U.icon('error') + '<span><b>O e-mail não pôde ser enviado.</b> ' + U.esc(r.email.error || '') +
+            ' Sua solicitação está registrada; tente novamente' + (ch.whatsapp ? ' ou envie pelo WhatsApp.' : '.') + '</span></div>' +
+            '<div class="result-actions"><button class="btn btn-primary" data-act="retry-email">' + U.icon('refresh') + ' Tentar enviar e-mail novamente</button></div>';
+        }
+      }
+
+      if (r.whatsapp) {
+        channelBlocks += (channelBlocks ? '<div class="mt-3"></div>' : '') +
+          '<div class="notice">' + U.icon('touch_app') + '<span>' +
+          (r.whatsappOpened ? '<b>O WhatsApp foi aberto em uma nova aba.</b> ' : '') +
+          'Confirme o envio no WhatsApp: a mensagem já está pronta, basta <b>tocar em Enviar</b>. ' +
+          'Se o WhatsApp não abriu, use o botão abaixo.</span></div>' +
+          '<div class="result-actions">' +
+          '<a class="btn btn-primary btn-lg" href="' + U.esc(r.whatsapp.url) + '" target="_blank" rel="noopener noreferrer">' + U.icon('chat') + ' Abrir WhatsApp e enviar</a>' +
+          '<button class="btn btn-ghost btn-lg" data-act="copy-msg">' + U.icon('content_copy') + ' Copiar mensagem</button></div>' +
+          '<details class="mt-2"><summary class="text-sm text-muted" style="cursor:pointer">Ver mensagem gerada</summary>' +
+          '<div class="message-preview mt-1">' + U.esc(r.whatsapp.message) + '</div></details>';
+      }
+
+      var extra = [];
+      if (ch.email && used.indexOf('email') === -1 && !(r.email && r.email.sent)) extra.push('<button class="btn btn-secondary" data-act="also-email">' + U.icon('mail') + ' Enviar também por e-mail</button>');
+      if (ch.whatsapp && !r.whatsapp) extra.push('<button class="btn btn-whatsapp" data-act="also-whatsapp">' + U.icon('chat') + ' Enviar também por WhatsApp</button>');
+
+      var html =
+        '<div class="card success-hero">' +
+        '<div class="success-icon">' + U.icon('check_circle', 'fill') + '</div>' +
+        '<h2>' + (r.isNew ? 'Solicitação registrada com sucesso' : 'Solicitação já registrada') + '</h2>' +
+        '<p>Guarde o número de protocolo para identificação e acompanhamento.</p>' +
+        '<div class="protocol-box"><div><div class="label">Protocolo</div><div class="value" id="protocol-value">' + U.esc(r.protocol) + '</div></div>' +
+        '<button class="btn btn-ghost btn-icon no-print" data-act="copy-protocol" title="Copiar protocolo" aria-label="Copiar protocolo">' + U.icon('content_copy') + '</button></div>' +
+        '<div class="mt-2 flex gap-2 items-center wrap" style="justify-content:center">' + U.badge(r.status, 'Pendente de análise') +
+        '<span class="text-muted text-sm">Registrado em ' + U.esc(r.requestedAt) + '</span></div></div>' +
+
+        '<div class="card no-print"><div class="card-header"><div class="card-icon">' + U.icon('send') + '</div><div>' +
+        '<div class="card-title">Envio ao setor responsável</div></div></div>' + channelBlocks +
+        (extra.length ? '<div class="result-actions">' + extra.join('') + '</div>' : '') + '</div>' +
+
+        '<div class="card"><div class="card-header"><div class="card-icon">' + U.icon('summarize') + '</div><div>' +
+        '<div class="card-title">Resumo da solicitação</div>' +
+        '<div class="card-desc">O registro não representa aprovação automática do bloqueio da agenda.</div></div></div>' +
+        Schema.summaryHtml(r.summary || []) + '</div>' +
+
+        '<div class="result-actions no-print">' +
+        '<button class="btn btn-ghost" data-act="print">' + U.icon('print') + ' Imprimir comprovante</button>' +
+        '<button class="btn btn-primary" data-act="new">' + U.icon('add') + ' Nova solicitação</button></div>';
+
+      U.$('#toasts').innerHTML = '';
+      var view = U.$('#view-confirmation');
+      view.innerHTML = html;
+      U.$('#view-form').hidden = true;
+      view.hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      view.onclick = function (ev) {
+        var btn = ev.target.closest('[data-act]');
+        if (!btn) return;
+        var act = btn.dataset.act;
+        if (act === 'copy-protocol') self.copy(r.protocol, 'Protocolo copiado.');
+        if (act === 'copy-msg') self.copy(r.whatsapp.message, 'Mensagem copiada. Cole no WhatsApp do setor.');
+        if (act === 'print') window.print();
+        if (act === 'new') self.reset();
+        if (act === 'retry-email' || act === 'also-email') self.resend('email', btn);
+        if (act === 'also-whatsapp') self.resend('whatsapp', btn);
+      };
+    },
+
+    copy: function (text, msg) {
+      U.copyText(text).then(function () { UI.toast('success', msg); })
+        .catch(function () { UI.toast('warning', 'Não foi possível copiar automaticamente', 'Selecione e copie o texto manualmente.'); });
+    },
+
+    /** Reenvia pelo mesmo identificador: não cria novo registro. */
+    resend: function (channel, btn) {
+      var self = this;
+      if (this.busy || !this.lastValues) return;
+      this.busy = true;
+      var waWin = channel === 'whatsapp' ? this.preOpenWindow() : null;
+      UI.setBusy(btn, true, channel === 'email' ? 'Enviando...' : 'Gerando...');
+      Api.call('submitRequest', { submissionId: this.submissionId, channel: channel, data: this.lastValues, website: '' })
+        .then(function (res) {
+          var r = self.lastResult;
+          r.used = (r.used || []).concat([channel]);
+          if (channel === 'email') {
+            r.email = res.email;
+            if (res.email && res.email.sent) UI.toast('success', 'E-mail enviado', 'A solicitação foi encaminhada ao setor responsável.');
+            else UI.toast('error', 'E-mail não enviado', (res.email && res.email.error) || '');
+          } else {
+            r.whatsapp = res.whatsapp;
+            r.whatsappOpened = self.navigate(waWin, res.whatsapp.url);
+          }
+          self.showConfirmation(r);
+        })
+        .catch(function (err) {
+          if (waWin) try { waWin.close(); } catch (e) { /* ignora */ }
+          UI.setBusy(btn, false);
+          self.handleError(err);
+        })
+        .then(function () { self.busy = false; });
+    },
+
+    reset: function () {
+      var self = this;
+      this.form.reset();
+      this.clearAllErrors();
+      U.$$('.char-count', this.form).forEach(function (c) { c.textContent = '0/' + c.textContent.split('/')[1]; });
+      this.loadRemembered();
+      this.applyConditions();
+      this.updateDateLimits();
+      this.submissionId = U.uuid();
+      this.lastResult = null;
+      this.lastValues = null;
+      U.$('#view-confirmation').hidden = true;
+      U.$('#view-confirmation').innerHTML = '';
+      U.$('#view-form').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(function () { var first = self.form.querySelector('input, select, textarea'); if (first) first.focus({ preventScroll: true }); }, 400);
+    },
+
+    // ---------- Consulta de protocolo ----------
+    openStatusQuery: function () {
+      var crmField = Schema.get(Schema.roles.crm);
+      var crmNow = crmField ? Schema.normalize(crmField, (this.control(crmField.id) || {}).value) : '';
+      var body =
+        '<p class="text-muted text-sm">Informe o protocolo recebido e o CRM utilizado na solicitação.</p>' +
+        '<div class="grid mt-2">' +
+        '<div class="field field-full"><label for="q-protocol">Protocolo</label><input class="input" id="q-protocol" placeholder="BLQ-2026-00001" autocapitalize="characters" spellcheck="false" maxlength="20"></div>' +
+        '<div class="field field-full"><label for="q-crm">CRM</label><input class="input" id="q-crm" placeholder="123456-SP" value="' + U.esc(crmNow) + '" autocapitalize="characters" maxlength="12"></div>' +
+        '</div><div id="q-result" class="mt-3"></div>';
+      UI.modal({
+        title: 'Consultar andamento', icon: 'manage_search', body: body,
+        buttons: [
+          { label: 'Fechar', cls: 'btn-ghost' },
+          { label: 'Consultar', icon: 'search', cls: 'btn-primary', onClick: function (api, btn) {
+            var p = U.$('#q-protocol').value.trim().toUpperCase();
+            var c = U.$('#q-crm').value.trim();
+            var out = U.$('#q-result');
+            if (!p || !c) { out.innerHTML = '<div class="notice danger">' + U.icon('error') + '<span>Preencha o protocolo e o CRM.</span></div>'; return; }
+            UI.setBusy(btn, true, 'Consultando...');
+            Api.call('checkRequestStatus', p, c).then(function (r) {
+              out.innerHTML = '<div class="panel"><div class="detail-head"><span class="mono">' + U.esc(r.protocol) + '</span>' + U.badge(r.status) + '</div>' +
+                '<dl class="kv"><div><dt>Período</dt><dd>' + U.esc(r.period) + '</dd></div><div><dt>Tipo de atendimento</dt><dd>' + U.esc(r.type || '—') + '</dd></div>' +
+                '<div><dt>Solicitado em</dt><dd>' + U.esc(r.requestedAt) + '</dd></div><div><dt>Última atualização</dt><dd>' + U.esc(r.updatedAt || '—') + '</dd></div></dl></div>' +
+                (r.status === 'Pendente' ? '<p class="text-sm text-muted mt-2">Aguardando análise do setor responsável.</p>' : '');
+            }).catch(function (err) {
+              out.innerHTML = '<div class="notice danger">' + U.icon('error') + '<span>' + U.esc(err.message) + '</span></div>';
+            }).then(function () { UI.setBusy(btn, false); });
+          } }
+        ]
+      });
+    }
+  };
+
+  // ===========================================================================
+  // 7. PAINEL ADMINISTRATIVO
+  // ===========================================================================
+  var AdminApp = {
+    TOKEN_KEY: 'blq.admin.session',
+    store: U.store('sessionStorage'),
+    token: null,
+    user: null,
+    records: [],
+    filtered: [],
+    stats: {},
+    page: 1,
+    pageSize: 20,
+    history: [],
+    historyLoaded: false,
+
+    init: function () {
+      renderBrand();
+      this.bindLogin();
+      this.bindApp();
+      var saved = this.store.get(this.TOKEN_KEY);
+      if (saved && saved.token) {
+        var self = this;
+        this.token = saved.token;
+        UI.loader.show('Verificando sessão...');
+        Api.call('adminSession', this.token).then(function (res) {
+          self.user = res.user;
+          self.showApp();
+          return self.loadData();
+        }).catch(function () {
+          self.token = null;
+          self.store.remove(self.TOKEN_KEY);
+          self.showLogin();
+        }).then(function () { UI.loader.hide(); });
+      } else {
+        this.showLogin();
+      }
+    },
+
+    /** Chamada autenticada: trata expiração de sessão automaticamente. */
+    call: function (name) {
+      var self = this;
+      var args = [name, this.token].concat(Array.prototype.slice.call(arguments, 1));
+      return Api.call.apply(Api, args).catch(function (err) {
+        if (err && (err.code === 'AUTH' || err.code === 'LOCKED')) self.expire(err.message);
+        throw err;
+      });
+    },
+
+    // ---------- Login ----------
+    showLogin: function (message) {
+      U.$('#view-app').hidden = true;
+      U.$('#view-login').hidden = false;
+      var box = U.$('#login-error');
+      if (message) { U.$('#login-error-text').textContent = message; box.hidden = false; } else box.hidden = true;
+      setTimeout(function () { U.$('#login-email').focus(); }, 50);
+    },
+
+    bindLogin: function () {
+      var self = this;
+      U.$('#toggle-pass').addEventListener('click', function () {
+        var inp = U.$('#login-pass');
+        var show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        this.innerHTML = U.icon(show ? 'visibility_off' : 'visibility');
+        this.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha');
+      });
+      U.$('#login-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var email = U.$('#login-email').value.trim();
+        var pass = U.$('#login-pass').value;
+        var errBox = U.$('#login-error');
+        if (!U.isValidEmail(email) || !pass) {
+          U.$('#login-error-text').textContent = 'Informe e-mail e senha.';
+          errBox.hidden = false;
+          return;
+        }
+        errBox.hidden = true;
+        var btn = U.$('#login-submit');
+        UI.setBusy(btn, true, 'Entrando...');
+        Api.call('adminLogin', email, pass).then(function (res) {
+          self.token = res.token;
+          self.user = res.user;
+          self.store.set(self.TOKEN_KEY, { token: res.token });
+          U.$('#login-pass').value = '';
+          self.showApp();
+          return self.loadData();
+        }).catch(function (err) {
+          U.$('#login-error-text').textContent = err.message || 'Falha no login.';
+          errBox.hidden = false;
+          U.$('#login-pass').select();
+        }).then(function () { UI.setBusy(btn, false); });
+      });
+    },
+
+    expire: function (message) {
+      this.token = null;
+      this.user = null;
+      this.store.remove(this.TOKEN_KEY);
+      UI.closeAllModals();
+      this.showLogin(message || 'Sua sessão expirou. Faça login novamente.');
+    },
+
+    logout: function () {
+      var token = this.token;
+      this.expire('Você saiu do painel com segurança.');
+      U.$('#login-error').hidden = true;
+      if (token) Api.call('adminLogout', token).catch(function () { /* ignora */ });
+    },
+
+    showApp: function () {
+      U.$('#view-login').hidden = true;
+      U.$('#view-app').hidden = false;
+      U.$('#user-name').textContent = (this.user && this.user.name) || '';
+      U.$('#user-email').textContent = (this.user && this.user.email) || '';
+    },
+
+    // ---------- Eventos do painel ----------
+    bindApp: function () {
+      var self = this;
+      U.$('#btn-logout').addEventListener('click', function () { self.logout(); });
+      U.$('#btn-refresh').addEventListener('click', function () {
+        self.loadData().then(function () { if (self.historyLoaded) self.loadHistory(); });
+      });
+
+      U.$$('.tab').forEach(function (tab) {
+        tab.addEventListener('click', function () { self.switchTab(tab.dataset.tab); });
+      });
+
+      var onFilter = function () { self.page = 1; self.applyFilters(); };
+      U.$('#f-q').addEventListener('input', U.debounce(onFilter, 250));
+      ['#f-doctor', '#f-specialty', '#f-status', '#f-period-type', '#f-from', '#f-to'].forEach(function (sel) {
+        U.$(sel).addEventListener('change', onFilter);
+      });
+      U.$('#btn-clear-filters').addEventListener('click', function () {
+        ['#f-q', '#f-doctor', '#f-specialty', '#f-status', '#f-from', '#f-to'].forEach(function (sel) { U.$(sel).value = ''; });
+        U.$('#f-period-type').value = 'bloqueio';
+        onFilter();
+      });
+
+      U.$('#stats').addEventListener('click', function (ev) {
+        var card = ev.target.closest('[data-status]');
+        if (!card) return;
+        var st = card.dataset.status;
+        U.$('#f-status').value = U.$('#f-status').value === st ? '' : st;
+        onFilter();
+      });
+
+      U.$('#requests-body').addEventListener('click', function (ev) {
+        var row = ev.target.closest('[data-protocol]');
+        if (row) self.openDetail(row.dataset.protocol);
+      });
+      U.$('#requests-body').addEventListener('keydown', function (ev) {
+        var row = ev.target.closest('[data-protocol]');
+        if (row && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); self.openDetail(row.dataset.protocol); }
+      });
+
+      U.$('#pagination').addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-page]');
+        if (!b || b.disabled) return;
+        self.page = Number(b.dataset.page);
+        self.renderTable();
+        U.$('#requests-table').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      // Exportação
+      var dd = U.$('#export-dropdown');
+      U.$('#btn-export').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var open = !dd.classList.contains('open');
+        dd.classList.toggle('open', open);
+        this.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      document.addEventListener('click', function () { dd.classList.remove('open'); });
+      U.$$('[data-export]', dd).forEach(function (item) {
+        item.addEventListener('click', function () { dd.classList.remove('open'); self.export(item.dataset.export); });
+      });
+
+      // Histórico
+      U.$('#h-q').addEventListener('input', U.debounce(function () { self.renderHistory(); }, 250));
+      U.$('#btn-history-refresh').addEventListener('click', function () { self.loadHistory(); });
+      U.$('#history-body').addEventListener('click', function (ev) {
+        var link = ev.target.closest('[data-open]');
+        if (link) self.openDetail(link.dataset.open);
+      });
+    },
+
+    switchTab: function (name) {
+      U.$$('.tab').forEach(function (t) {
+        var active = t.dataset.tab === name;
+        t.classList.toggle('active', active);
+        t.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      U.$('#tab-requests').hidden = name !== 'requests';
+      U.$('#tab-history').hidden = name !== 'history';
+      if (name === 'history' && !this.historyLoaded) this.loadHistory();
+    },
+
+    // ---------- Dados ----------
+    loadData: function () {
+      var self = this;
+      UI.loader.show('Carregando solicitações...');
+      return this.call('adminListRequests').then(function (res) {
+        self.records = res.records || [];
+        self.specialties = res.specialties || [];
+        self.generatedAt = res.generatedAt;
+        self.recomputeStats();
+        self.fillFilterOptions();
+        self.applyFilters(true);
+      }).catch(function (err) {
+        if (err.code !== 'AUTH') UI.toast('error', 'Erro ao carregar dados', err.message);
+      }).then(function () { UI.loader.hide(); });
+    },
+
+    recomputeStats: function () {
+      var stats = { total: this.records.length };
+      (BOOT.statuses || []).forEach(function (s) { stats[s] = 0; });
+      this.records.forEach(function (r) { if (stats[r.status] !== undefined) stats[r.status]++; });
+      this.stats = stats;
+      this.renderStats();
+    },
+
+    renderStats: function () {
+      var current = U.$('#f-status').value;
+      var icons = { 'Pendente': 'hourglass_top', 'Aprovada': 'task_alt', 'Recusada': 'block', 'Concluída': 'event_available' };
+      var labels = { 'Pendente': 'Pendentes', 'Aprovada': 'Aprovadas', 'Recusada': 'Recusadas', 'Concluída': 'Concluídas' };
+      var self = this;
+      var html = '<button class="stat stat-total' + (!current ? ' active' : '') + '" data-status="">' +
+        '<div class="stat-top">Total de solicitações<span class="stat-icon">' + U.icon('assignment') + '</span></div>' +
+        '<div class="stat-value">' + this.stats.total + '</div></button>';
+      (BOOT.statuses || []).forEach(function (s) {
+        html += '<button class="stat stat-' + U.statusKey(s) + (current === s ? ' active' : '') + '" data-status="' + U.esc(s) + '">' +
+          '<div class="stat-top">' + U.esc(labels[s] || s) + '<span class="stat-icon">' + U.icon(icons[s] || 'label') + '</span></div>' +
+          '<div class="stat-value">' + (self.stats[s] || 0) + '</div></button>';
+      });
+      U.$('#stats').innerHTML = html;
+    },
+
+    fillFilterOptions: function () {
+      var R = Schema.roles;
+      var keep = function (sel, options) {
+        var el = U.$(sel), val = el.value, first = el.options[0].outerHTML;
+        el.innerHTML = first + options.map(function (o) { return '<option value="' + U.esc(o.value) + '">' + U.esc(o.label) + '</option>'; }).join('');
+        if (options.some(function (o) { return o.value === val; })) el.value = val;
+      };
+      var doctors = {};
+      this.records.forEach(function (r) {
+        var crm = r.values[R.crm];
+        if (crm && !doctors[crm]) doctors[crm] = r.values[R.name] + ' (CRM ' + crm + ')';
+      });
+      keep('#f-doctor', Object.keys(doctors).map(function (k) { return { value: k, label: doctors[k] }; })
+        .sort(function (a, b) { return a.label.localeCompare(b.label, 'pt-BR'); }));
+      keep('#f-specialty', (this.specialties || []).map(function (s) { return { value: s, label: s }; }));
+      keep('#f-status', (BOOT.statuses || []).map(function (s) { return { value: s, label: s }; }));
+    },
+
+    getFilters: function () {
+      return {
+        q: U.$('#f-q').value,
+        doctor: U.$('#f-doctor').value,
+        specialty: U.$('#f-specialty').value,
+        status: U.$('#f-status').value,
+        periodType: U.$('#f-period-type').value,
+        from: U.$('#f-from').value,
+        to: U.$('#f-to').value
+      };
+    },
+
+    describeFilters: function (f) {
+      var parts = [];
+      if (f.q) parts.push('Pesquisa: "' + f.q + '"');
+      if (f.doctor) parts.push('Médico: CRM ' + f.doctor);
+      if (f.specialty) parts.push('Especialidade: ' + f.specialty);
+      if (f.status) parts.push('Status: ' + f.status);
+      if (f.from || f.to) parts.push((f.periodType === 'solicitacao' ? 'Solicitação' : 'Bloqueio') + ': ' + (f.from ? U.isoToBR(f.from) : '...') + ' a ' + (f.to ? U.isoToBR(f.to) : '...'));
+      return parts.join(' · ') || 'Sem filtros';
+    },
+
+    /** Mesmo critério de filterRecords_ no servidor. */
+    filterRecords: function (records, f) {
+      var R = Schema.roles, q = U.normalizeSearch(f.q);
+      return records.filter(function (r) {
+        if (f.status && r.status !== f.status) return false;
+        if (f.specialty && r.values[R.specialty] !== f.specialty) return false;
+        if (f.doctor && r.values[R.crm] !== f.doctor) return false;
+        if (q) {
+          var hay = U.normalizeSearch([r.protocol, r.values[R.name], r.values[R.crm]].join(' '));
+          if (hay.indexOf(q) === -1) return false;
+        }
+        if (f.from || f.to) {
+          var s, e;
+          if (f.periodType === 'solicitacao') { s = e = U.brToISO(String(r.requestedAt).slice(0, 10)); }
+          else { s = U.brToISO(r.values[R.startDate]); e = U.brToISO(r.values[R.endDate]) || s; }
+          if (f.from && e < f.from) return false;
+          if (f.to && s > f.to) return false;
+        }
+        return true;
+      });
+    },
+
+    applyFilters: function (keepPage) {
+      var f = this.getFilters();
+      this.filtered = this.filterRecords(this.records, f);
+      var pages = Math.max(1, Math.ceil(this.filtered.length / this.pageSize));
+      if (!keepPage || this.page > pages) this.page = Math.min(keepPage ? this.page : 1, pages);
+      this.renderStats();
+      this.renderTable();
+      U.$('#results-info').textContent = 'Exibindo ' + this.filtered.length + ' de ' + this.records.length + ' solicitação(ões)' +
+        (this.generatedAt ? ' · atualizado em ' + this.generatedAt : '');
+    },
+
+    renderTable: function () {
+      var R = Schema.roles;
+      var body = U.$('#requests-body');
+      var start = (this.page - 1) * this.pageSize;
+      var rows = this.filtered.slice(start, start + this.pageSize);
+      if (!rows.length) {
+        body.innerHTML = '<tr><td colspan="8"><div class="empty-state">' + U.icon('inbox') +
+          (this.records.length ? 'Nenhuma solicitação encontrada com os filtros atuais.' : 'Nenhuma solicitação registrada até o momento.') + '</div></td></tr>';
+      } else {
+        body.innerHTML = rows.map(function (r) {
+          var v = r.values;
+          return '<tr class="clickable" tabindex="0" data-protocol="' + U.esc(r.protocol) + '">' +
+            '<td data-label="Protocolo"><span class="mono">' + U.esc(r.protocol) + '</span></td>' +
+            '<td data-label="Médico"><div class="cell-stack"><div class="cell-main">' + U.esc(v[R.name]) + '</div><div class="cell-sub">CRM ' + U.esc(v[R.crm]) + '</div></div></td>' +
+            '<td data-label="Especialidade">' + U.esc(v[R.specialty]) + '</td>' +
+            '<td data-label="Período"><div class="cell-stack"><div>' + U.esc(Schema.periodText(v)) + '</div><div class="cell-sub">' + U.esc(Schema.hoursText(v)) + '</div></div></td>' +
+            '<td data-label="Tipo">' + U.esc(v[R.type]) + '</td>' +
+            '<td data-label="Solicitado em"><span class="cell-sub">' + U.esc(String(r.requestedAt).slice(0, 16)) + '</span></td>' +
+            '<td data-label="Status">' + U.badge(r.status) + '</td>' +
+            '<td class="td-actions"><button class="btn btn-ghost btn-sm" tabindex="-1">' + U.icon('open_in_new') + ' Abrir</button></td></tr>';
+        }).join('');
+      }
+      var pages = Math.max(1, Math.ceil(this.filtered.length / this.pageSize));
+      U.$('#pagination').innerHTML = this.filtered.length > this.pageSize
+        ? '<span>Página ' + this.page + ' de ' + pages + '</span><div class="pages">' +
+          '<button class="btn btn-ghost btn-sm" data-page="' + (this.page - 1) + '"' + (this.page <= 1 ? ' disabled' : '') + '>' + U.icon('chevron_left') + ' Anterior</button>' +
+          '<button class="btn btn-ghost btn-sm" data-page="' + (this.page + 1) + '"' + (this.page >= pages ? ' disabled' : '') + '>Próxima ' + U.icon('chevron_right') + '</button></div>'
+        : '';
+    },
+
+    // ---------- Detalhe e gestão de uma solicitação ----------
+    openDetail: function (protocol) {
+      var self = this;
+      UI.loader.show('Abrindo solicitação...');
+      this.call('adminGetRequest', protocol).then(function (data) {
+        var modal = UI.modal({ title: 'Solicitação ' + protocol, icon: 'description', size: 'lg', body: '',
+          buttons: [{ label: 'Fechar', cls: 'btn-ghost' }] });
+        self.renderDetail(modal, data);
+      }).catch(function (err) {
+        if (err.code !== 'AUTH') UI.toast('error', 'Não foi possível abrir', err.message);
+      }).then(function () { UI.loader.hide(); });
+    },
+
+    renderDetail: function (modal, data) {
+      var self = this, rec = data.record, v = rec.values;
+      var sectionsHtml = (BOOT.sections || []).map(function (s) {
+        var fields = Schema.fields.filter(function (f) { return f.section === s.id; });
+        var items = fields.filter(function (f) { return v[f.id] !== '' && v[f.id] != null; }).map(function (f) {
+          var full = f.type === 'textarea' || f.width === 'full';
+          return '<div class="' + (full ? 'kv-full' : '') + '"><dt>' + U.esc(f.label) + '</dt><dd>' + U.esc(v[f.id]) + '</dd></div>';
+        }).join('');
+        return items ? '<div class="panel"><div class="panel-title">' + U.icon(s.icon) + U.esc(s.title) + '</div><dl class="kv">' + items + '</dl></div>' : '';
+      }).join('');
+
+      var registro = '<div class="panel"><div class="panel-title">' + U.icon('verified_user') + 'Registro</div><dl class="kv">' +
+        '<div><dt>Data/hora da solicitação</dt><dd>' + U.esc(rec.requestedAt) + '</dd></div>' +
+        '<div><dt>Canal de envio</dt><dd>' + U.esc(rec.channel || '—') + '</dd></div>' +
+        '<div><dt>E-mail ao setor enviado em</dt><dd>' + U.esc(rec.emailSentAt || '—') + '</dd></div>' +
+        '<div><dt>Última atualização</dt><dd>' + U.esc(rec.updatedAt ? rec.updatedAt + ' · ' + rec.updatedBy : '—') + '</dd></div>' +
+        '<div class="kv-full"><dt>Integridade dos dados do médico</dt><dd>' +
+        (data.integrityOk
+          ? '<span class="integrity ok">' + U.icon('verified', 'fill') + 'Dados originais preservados</span>'
+          : '<span class="integrity bad">' + U.icon('gpp_bad', 'fill') + 'Atenção: dados alterados diretamente na planilha</span>') +
+        '</dd></div></dl></div>';
+
+      var options = [rec.status].concat((data.allowedStatuses || []).filter(function (s) { return s !== rec.status; }));
+      var notifyHtml = BOOT.notifyDoctorEnabled
+        ? '<div id="d-notify-wrap" hidden class="mt-2"><label class="checkbox-line"><input type="checkbox" id="d-notify"><span>Avisar o médico por e-mail sobre a alteração de status</span></label>' +
+          '<div class="field mt-1" id="d-msg-wrap" hidden><label for="d-msg">Mensagem ao médico (opcional)</label>' +
+          '<textarea class="textarea" id="d-msg" maxlength="1000" placeholder="Ex.: Bloqueio realizado. Os pacientes serão remanejados pelo setor."></textarea></div></div>'
+        : '';
+
+      var gestao = '<div class="panel"><div class="panel-title">' + U.icon('admin_panel_settings') + 'Gestão administrativa</div>' +
+        '<div class="field"><label for="d-status">Status</label><select class="select" id="d-status">' +
+        options.map(function (s) { return '<option value="' + U.esc(s) + '">' + U.esc(s) + (s === rec.status ? ' (atual)' : '') + '</option>'; }).join('') +
+        '</select><div class="help">Transições permitidas a partir de "' + U.esc(rec.status) + '".</div></div>' +
+        '<div class="field mt-2" id="d-notes-field"><label for="d-notes">Observações administrativas <span class="req-mark" id="d-notes-req" aria-hidden="true">*</span></label>' +
+        '<textarea class="textarea" id="d-notes" maxlength="2000" placeholder="Uso interno do setor. Não registre dados de pacientes.">' + U.esc(rec.adminNotes) + '</textarea>' +
+        '<div class="field-error">' + U.icon('error') + '<span>Informe a justificativa da recusa.</span></div></div>' +
+        notifyHtml +
+        '<button class="btn btn-primary btn-block mt-3" id="d-save">' + U.icon('save') + ' Salvar alterações</button></div>';
+
+      var hist = (data.history || []).map(function (h) {
+        var change = h.field ? U.esc(h.field) + ': ' + (h.from ? '<s>' + U.esc(h.from) + '</s> → ' : '') + '<b>' + U.esc(h.to) + '</b>' : '';
+        return '<li><div class="tl-head">' + U.esc(h.action) + '</div><div class="tl-meta">' + U.esc(h.at) + ' · ' + U.esc(h.user) + '</div>' +
+          (change ? '<div class="tl-change">' + change + '</div>' : '') + (h.details ? '<div class="tl-change">' + U.esc(h.details) + '</div>' : '') + '</li>';
+      }).join('');
+      var histHtml = '<div class="panel"><div class="panel-title">' + U.icon('history') + 'Histórico desta solicitação</div>' +
+        (hist ? '<ul class="timeline">' + hist + '</ul>' : '<p class="text-muted text-sm">Sem registros.</p>') + '</div>';
+
+      modal.body.innerHTML =
+        '<div class="detail-head"><span class="mono">' + U.esc(rec.protocol) + '</span>' + U.badge(rec.status) +
+        '<span class="text-muted text-sm">' + U.esc(v[Schema.roles.name]) + ' · CRM ' + U.esc(v[Schema.roles.crm]) + '</span></div>' +
+        '<div class="detail-grid"><div>' + sectionsHtml + registro + '</div><div>' + gestao + histHtml + '</div></div>';
+
+      var b = modal.body;
+      var statusSel = U.$('#d-status', b);
+      var notesField = U.$('#d-notes-field', b);
+      var refresh = function () {
+        var rejected = statusSel.value === 'Recusada';
+        notesField.classList.toggle('is-required', rejected);
+        var nw = U.$('#d-notify-wrap', b);
+        if (nw) nw.hidden = statusSel.value === rec.status;
+      };
+      statusSel.addEventListener('change', refresh);
+      var notify = U.$('#d-notify', b);
+      if (notify) notify.addEventListener('change', function () { U.$('#d-msg-wrap', b).hidden = !notify.checked; });
+      U.$('#d-notes', b).addEventListener('input', function () { notesField.classList.remove('has-error'); });
+      refresh();
+
+      U.$('#d-save', b).addEventListener('click', function () { self.saveDetail(modal, rec, this); });
+    },
+
+    saveDetail: function (modal, rec, btn) {
+      var self = this, b = modal.body;
+      var status = U.$('#d-status', b).value;
+      var notes = U.$('#d-notes', b).value.trim();
+      var notifyEl = U.$('#d-notify', b);
+      var notify = !!(notifyEl && notifyEl.checked && status !== rec.status);
+      var msg = notify ? U.$('#d-msg', b).value.trim() : '';
+      if (status === rec.status && notes === (rec.adminNotes || '').trim()) {
+        UI.toast('info', 'Nenhuma alteração para salvar.');
+        return;
+      }
+      if (status === 'Recusada' && !notes) {
+        U.$('#d-notes-field', b).classList.add('has-error');
+        U.$('#d-notes', b).focus();
+        return;
+      }
+      var go = status !== rec.status
+        ? UI.confirm({ title: 'Confirmar alteração de status', icon: 'swap_horiz', confirmLabel: 'Confirmar alteração',
+            message: 'Alterar o status da solicitação ' + rec.protocol + ' de "' + rec.status + '" para "' + status + '"?' + (notify ? ' O médico será avisado por e-mail.' : '') })
+        : Promise.resolve(true);
+      go.then(function (ok) {
+        if (!ok) return;
+        UI.setBusy(btn, true, 'Salvando...');
+        return self.call('adminUpdateRequest', {
+          protocol: rec.protocol, status: status, adminNotes: notes,
+          expectedUpdatedAt: rec.updatedAt, notifyDoctor: notify, doctorMessage: msg
+        }).then(function (res) {
+          var idx = self.records.findIndex(function (r) { return r.protocol === rec.protocol; });
+          if (idx >= 0) self.records[idx] = res.record;
+          self.recomputeStats();
+          self.applyFilters(true);
+          UI.toast('success', 'Alterações salvas', 'Solicitação ' + rec.protocol + ' atualizada.');
+          if (res.notification) {
+            if (res.notification.sent) UI.toast('success', 'Médico notificado por e-mail.');
+            else UI.toast('warning', 'Notificação não enviada', res.notification.error);
+          }
+          if (self.historyLoaded) self.loadHistory(true);
+          return self.call('adminGetRequest', rec.protocol).then(function (data) { self.renderDetail(modal, data); });
+        }).catch(function (err) {
+          UI.setBusy(btn, false);
+          if (err.code === 'CONFLICT') {
+            UI.toast('warning', 'Registro alterado por outro usuário', err.message);
+            self.loadData();
+            self.call('adminGetRequest', rec.protocol).then(function (data) { self.renderDetail(modal, data); });
+          } else if (err.code !== 'AUTH') {
+            UI.toast(err.code === 'NO_CHANGES' ? 'info' : 'error', err.code === 'NO_CHANGES' ? 'Sem alterações' : 'Não foi possível salvar', err.message);
+          }
+        });
+      });
+    },
+
+    // ---------- Histórico geral ----------
+    loadHistory: function (silent) {
+      var self = this;
+      if (!silent) UI.loader.show('Carregando histórico...');
+      return this.call('adminGetHistory', { limit: 500 }).then(function (res) {
+        self.history = res.entries || [];
+        self.historyLoaded = true;
+        self.renderHistory();
+      }).catch(function (err) {
+        if (err.code !== 'AUTH') UI.toast('error', 'Erro ao carregar histórico', err.message);
+      }).then(function () { if (!silent) UI.loader.hide(); });
+    },
+
+    renderHistory: function () {
+      var q = U.normalizeSearch(U.$('#h-q').value);
+      var list = this.history.filter(function (h) {
+        return !q || U.normalizeSearch([h.protocol, h.user, h.action, h.field, h.details].join(' ')).indexOf(q) !== -1;
+      });
+      U.$('#history-info').textContent = list.length + ' registro(s) · últimas ' + this.history.length + ' alterações';
+      U.$('#history-body').innerHTML = list.length ? list.map(function (h) {
+        return '<tr><td data-label="Data/Hora"><span class="cell-sub">' + U.esc(h.at) + '</span></td>' +
+          '<td data-label="Usuário">' + U.esc(h.user) + '</td>' +
+          '<td data-label="Protocolo">' + (h.protocol ? '<button class="btn-link mono" data-open="' + U.esc(h.protocol) + '">' + U.esc(h.protocol) + '</button>' : '—') + '</td>' +
+          '<td data-label="Ação"><b>' + U.esc(h.action) + '</b></td>' +
+          '<td data-label="Campo">' + U.esc(h.field || '—') + '</td>' +
+          '<td data-label="De">' + U.esc(h.from || '—') + '</td>' +
+          '<td data-label="Para">' + U.esc(h.to || '—') + '</td>' +
+          '<td data-label="Detalhes"><span class="cell-sub">' + U.esc(h.details || '') + '</span></td></tr>';
+      }).join('') : '<tr><td colspan="8"><div class="empty-state">' + U.icon('history') + 'Nenhum registro encontrado.</div></td></tr>';
+    },
+
+    // ---------- Exportação de relatórios ----------
+    export: function (kind) {
+      var f = this.getFilters();
+      var desc = this.describeFilters(f);
+      var records = this.filtered;
+      if (!records.length && kind !== 'link') { UI.toast('warning', 'Nada para exportar', 'Nenhum registro corresponde aos filtros atuais.'); return; }
+      if (kind === 'csv') this.exportCsv(records, desc);
+      if (kind === 'print') this.exportPrint(records, desc);
+      if (kind === 'link') this.exportLink(f);
+    },
+
+    csvCell: function (v) {
+      var s = String(v == null ? '' : v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
+    },
+
+    exportCsv: function (records, desc) {
+      var self = this;
+      var headers = ['Protocolo', 'Data/Hora da Solicitação'].concat(Schema.fields.map(function (f) { return f.label; }))
+        .concat(['Canal de Envio', 'Status', 'Observações Administrativas', 'Atualizado em', 'Atualizado por']);
+      var lines = [headers.map(this.csvCell).join(';')];
+      records.forEach(function (r) {
+        var row = [r.protocol, r.requestedAt].concat(Schema.fields.map(function (f) { return r.values[f.id]; }))
+          .concat([r.channel, r.status, r.adminNotes, r.updatedAt, r.updatedBy]);
+        lines.push(row.map(self.csvCell).join(';'));
+      });
+      try {
+        var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'solicitacoes_bloqueio_' + U.todayISO().replace(/-/g, '') + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        UI.toast('success', 'Relatório gerado', records.length + ' registro(s) exportado(s). Se o download não iniciar, use "Link de download".');
+        this.call('adminLogExport', { format: 'CSV', count: records.length, filters: desc }).catch(function () { /* ignora */ });
+      } catch (e) {
+        UI.toast('error', 'Download bloqueado pelo navegador', 'Use a opção "Link de download".');
+      }
+    },
+
+    exportPrint: function (records, desc) {
+      var R = Schema.roles, c = BOOT.clinic || {};
+      var counts = {};
+      records.forEach(function (r) { counts[r.status] = (counts[r.status] || 0) + 1; });
+      var totals = (BOOT.statuses || []).map(function (s) { return s + ': ' + (counts[s] || 0); }).join(' · ');
+      var rows = records.map(function (r) {
+        var v = r.values;
+        return '<tr><td>' + U.esc(r.protocol) + '</td><td>' + U.esc(v[R.name]) + '<br>CRM ' + U.esc(v[R.crm]) + '</td><td>' + U.esc(v[R.specialty]) +
+          '</td><td>' + U.esc(Schema.periodText(v)) + '<br>' + U.esc(Schema.hoursText(v)) + '</td><td>' + U.esc(v[R.type]) + '</td><td>' + U.esc(v[R.reason]) +
+          '</td><td>' + U.esc(r.status) + '</td><td>' + U.esc(String(r.requestedAt).slice(0, 16)) + '</td><td>' + U.esc(r.adminNotes) + '</td></tr>';
+      }).join('');
+      U.$('#print-area').innerHTML =
+        '<h1>' + U.esc(c.name || '') + ' — Relatório de solicitações de bloqueio de agenda</h1>' +
+        '<p>Gerado em ' + U.esc(new Date().toLocaleString('pt-BR')) + ' por ' + U.esc((this.user && this.user.name) || '') + '</p>' +
+        '<p><b>Filtros:</b> ' + U.esc(desc) + '<br><b>Total:</b> ' + records.length + ' · ' + U.esc(totals) + '</p>' +
+        '<table><thead><tr><th>Protocolo</th><th>Médico</th><th>Especialidade</th><th>Período</th><th>Tipo</th><th>Motivo</th><th>Status</th><th>Solicitado em</th><th>Obs. administrativas</th></tr></thead><tbody>' +
+        rows + '</tbody></table>';
+      var done = function () { document.body.classList.remove('print-report'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done);
+      document.body.classList.add('print-report');
+      setTimeout(function () { window.print(); setTimeout(done, 1000); }, 50);
+      this.call('adminLogExport', { format: 'PDF/Impressão', count: records.length, filters: desc }).catch(function () { /* ignora */ });
+    },
+
+    exportLink: function (filters) {
+      UI.loader.show('Gerando link de download...');
+      this.call('adminCreateExportLink', filters).then(function (res) {
+        UI.modal({
+          title: 'Link de download pronto', icon: 'link',
+          body: '<p>O link é de <b>uso único</b> e expira em 5 minutos. Ele contém somente os registros dos filtros atuais.</p>' +
+            '<div class="result-actions"><a class="btn btn-primary btn-lg" href="' + U.esc(res.url) + '" target="_blank" rel="noopener noreferrer">' +
+            U.icon('download') + ' Baixar relatório CSV</a></div>',
+          buttons: [{ label: 'Fechar', cls: 'btn-ghost' }]
+        });
+      }).catch(function (err) {
+        if (err.code !== 'AUTH') UI.toast('error', 'Não foi possível gerar o link', err.message);
+      }).then(function () { UI.loader.hide(); });
+    }
+  };
+
+  // ===========================================================================
+  // 8. INICIALIZAÇÃO
+  // ===========================================================================
+  function start() {
+    try {
+      if (BOOT.page === 'admin') AdminApp.init(); else FormApp.init();
+    } catch (e) {
+      console.error(e);
+      UI.toast('error', 'Erro ao iniciar o sistema', 'Recarregue a página. Se o problema persistir, contate o setor responsável.');
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>

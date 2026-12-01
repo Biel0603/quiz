@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=block">
+  <?!= include('CSS'); ?>
+</head>
+<body class="admin-body" data-page="admin">
+
+  <!-- ============================ LOGIN ============================ -->
+  <section class="login-wrap" id="view-login" hidden>
+    <div class="login-card">
+      <div class="brand">
+        <div class="brand-logo" id="login-logo" aria-hidden="true"><span class="icon">admin_panel_settings</span></div>
+        <div class="brand-text">
+          <div class="brand-name"><?= clinicName ?></div>
+          <div class="brand-sub">Painel administrativo · Acesso restrito</div>
+        </div>
+      </div>
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="login-email">E-mail</label>
+          <input class="input" type="email" id="login-email" autocomplete="username" required maxlength="120" placeholder="seu.email@clinica.com">
+        </div>
+        <div class="field">
+          <label for="login-pass">Senha</label>
+          <div class="password-wrap">
+            <input class="input" type="password" id="login-pass" autocomplete="current-password" required maxlength="200">
+            <button type="button" class="toggle-pass" id="toggle-pass" aria-label="Mostrar senha"><span class="icon">visibility</span></button>
+          </div>
+        </div>
+        <div class="notice danger" id="login-error" hidden><span class="icon">error</span><span id="login-error-text"></span></div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block" id="login-submit">
+          <span class="icon">login</span> Entrar
+        </button>
+        <p class="text-muted text-sm" style="text-align:center">Acesso exclusivo para usuários autorizados pelo setor responsável. Todas as ações são registradas.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============================ PAINEL ============================ -->
+  <div id="view-app" hidden style="display:flex;flex-direction:column;flex:1">
+    <header class="app-header compact">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-logo" id="brand-logo" aria-hidden="true"><span class="icon">local_hospital</span></div>
+          <div class="brand-text">
+            <div class="brand-name"><?= clinicName ?></div>
+            <div class="brand-sub">Painel administrativo · Bloqueio de agendas</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <div class="header-user"><span id="user-name"></span><small id="user-email"></small></div>
+          <button class="btn btn-light btn-icon" id="btn-refresh" title="Atualizar dados" aria-label="Atualizar dados"><span class="icon">refresh</span></button>
+          <button class="btn btn-light btn-icon" id="btn-logout" title="Sair" aria-label="Sair"><span class="icon">logout</span></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <nav class="tabs" role="tablist">
+        <button class="tab active" role="tab" data-tab="requests" aria-selected="true"><span class="icon">inbox</span> Solicitações</button>
+        <button class="tab" role="tab" data-tab="history" aria-selected="false"><span class="icon">history</span> Histórico de alterações</button>
+      </nav>
+
+      <!-- ---------- Aba: Solicitações ---------- -->
+      <section id="tab-requests">
+        <div class="stats" id="stats"></div>
+
+        <div class="card">
+          <div class="filters">
+            <div class="field">
+              <label for="f-q">Pesquisar</label>
+              <div class="search-wrap">
+                <span class="icon">search</span>
+                <input class="input" id="f-q" type="search" placeholder="Nome do médico, CRM ou protocolo" autocomplete="off">
+              </div>
+            </div>
+            <div class="field">
+              <label for="f-doctor">Médico</label>
+              <select class="select" id="f-doctor"><option value="">Todos</option></select>
+            </div>
+            <div class="field">
+              <label for="f-specialty">Especialidade</label>
+              <select class="select" id="f-specialty"><option value="">Todas</option></select>
+            </div>
+            <div class="field">
+              <label for="f-status">Status</label>
+              <select class="select" id="f-status"><option value="">Todos</option></select>
+            </div>
+          </div>
+          <div class="filters-row2">
+            <div class="field">
+              <label for="f-period-type">Período referente a</label>
+              <select class="select" id="f-period-type">
+                <option value="bloqueio">Datas do bloqueio</option>
+                <option value="solicitacao">Data da solicitação</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-from">De</label>
+              <input class="input" type="date" id="f-from">
+            </div>
+            <div class="field">
+              <label for="f-to">Até</label>
+              <input class="input" type="date" id="f-to">
+            </div>
+            <div class="filters-actions">
+              <button class="btn btn-ghost" id="btn-clear-filters"><span class="icon">filter_alt_off</span> Limpar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="toolbar-info" id="results-info">—</div>
+          <div class="toolbar-actions">
+            <div class="dropdown" id="export-dropdown">
+              <button class="btn btn-secondary" id="btn-export" aria-haspopup="true" aria-expanded="false">
+                <span class="icon">download</span> Exportar relatório <span class="icon">expand_more</span>
+              </button>
+              <div class="dropdown-menu" role="menu">
+                <button class="dropdown-item" data-export="csv" role="menuitem"><span class="icon">table_view</span><span>Planilha CSV (Excel)<small>Registros filtrados</small></span></button>
+                <button class="dropdown-item" data-export="print" role="menuitem"><span class="icon">picture_as_pdf</span><span>Imprimir / salvar em PDF<small>Relatório formatado</small></span></button>
+                <button class="dropdown-item" data-export="link" role="menuitem"><span class="icon">link</span><span>Link de download<small>Alternativa caso o download seja bloqueado</small></span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table responsive" id="requests-table">
+            <thead>
+              <tr>
+                <th>Protocolo</th><th>Médico</th><th>Especialidade</th><th>Período</th><th>Tipo</th><th>Solicitado em</th><th>Status</th><th><span class="sr-only">Ações</span></th>
+              </tr>
+            </thead>
+            <tbody id="requests-body"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="pagination"></div>
+      </section>
+
+      <!-- ---------- Aba: Histórico ---------- -->
+      <section id="tab-history" hidden>
+        <div class="card">
+          <div class="filters" style="grid-template-columns:1fr">
+            <div class="field">
+              <label for="h-q">Filtrar histórico</label>
+              <div class="search-wrap">
+                <span class="icon">search</span>
+                <input class="input" id="h-q" type="search" placeholder="Protocolo, usuário ou ação" autocomplete="off">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="toolbar">
+          <div class="toolbar-info" id="history-info">—</div>
+          <div class="toolbar-actions">
+            <button class="btn btn-ghost" id="btn-history-refresh"><span class="icon">refresh</span> Atualizar</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table responsive">
+            <thead><tr><th>Data/Hora</th><th>Usuário</th><th>Protocolo</th><th>Ação</th><th>Campo</th><th>De</th><th>Para</th><th>Detalhes</th></tr></thead>
+            <tbody id="history-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">Acesso monitorado · Alterações registradas na aba "Histórico de alterações".</footer>
+  </div>
+
+  <!-- Relatório para impressão -->
+  <div id="print-area"></div>
+
+  <div class="loader" id="loader" hidden role="status" aria-live="assertive">
+    <div class="loader-box"><div class="spinner"></div><div class="loader-text" id="loader-text">Carregando...</div></div>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div id="modal-root"></div>
+
+  <script>window.BOOT = <?!= bootstrap ?>;</script>
+  <?!= include('JavaScript'); ?>
+</body>
+</html>

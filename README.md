@@ -17,7 +17,7 @@ Roda no **Google Apps Script** e no **Google Planilhas**, sem custo e sem hosped
 | `Code.gs` | Servidor: recebe e valida as respostas, grava na planilha e monta o dashboard |
 | `Index.html` | Página do formulário |
 | `CSS.html` | Visual (azul, branco e cinza; funciona no celular) |
-| `JavaScript.html` | Comportamento do formulário (validação, máscara de telefone, envio) |
+| `JavaScript.html` | Comportamento do formulário (validação e envio) |
 | `appsscript.json` | Fuso horário e permissões |
 
 ## 2. A planilha

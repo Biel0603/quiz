@@ -182,7 +182,8 @@ function doGet(e) {
     const message = err instanceof AppError ? err.message : 'Não foi possível carregar o formulário. Tente novamente em instantes.';
     return HtmlService.createHtmlOutput(
       '<div style="font-family:Arial,sans-serif;max-width:560px;margin:60px auto;padding:24px;border:1px solid #cfe6b5;border-radius:12px;color:#1e293b">' +
-      '<h2 style="color:#2f6b1f;margin-top:0">Formulário indisponível</h2><p>' + escapeHtml_(message) + '</p></div>')
+      '<h2 style="color:#2f6b1f;margin-top:0">Formulário indisponível</h2><p>' + escapeHtml_(message) + '</p>' +
+      '<p style="color:#888;font-size:12px;margin-bottom:0">Detalhe técnico: ' + escapeHtml_(String((err && err.message) || err).slice(0, 300)) + '</p></div>')
       .setTitle('Formulário indisponível')
       .addMetaTag('viewport', 'width=device-width, initial-scale=1');
   }

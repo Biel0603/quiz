@@ -8,16 +8,20 @@ let pass = 0; const ok = (c, m) => { assert.ok(c, m); pass++; console.log('  ✓
 
 console.log('Instalação');
 R('setup()');
-ok(env.state.order.join() === 'Dashboard,Respostas,Especialidades,Configurações', 'abas criadas: ' + env.state.order.join(', '));
+ok(env.state.order.join() === 'Respostas,Especialidades,Configurações', 'abas criadas: ' + env.state.order.join(', '));
+const visible = env.state.order.filter(n => !env.ss.getSheetByName(n).isHidden);
+ok(visible.join() === 'Respostas', 'planilha mostra só a aba Respostas (ajustes ocultos)');
 const headers = env.ss.getSheetByName('Respostas').getRange(1, 1, 1, 13).getDisplayValues()[0].filter(String);
 ok(headers.join(' | ') === 'Data/Hora da Resposta | Profissional | Especialidade | Tipo de Atendimento | Data de Início | Data de Término | Dia Inteiro | Horário Inicial | Horário Final | Motivo | Outro Motivo | ID de Envio | Chave de Duplicidade',
   'colunas iguais ao modelo oficial: ' + headers.slice(0, 11).join(' | '));
 ok(env.ss.getSheetByName('Respostas').protections[0].warning === true, 'Respostas: aviso antes de editar manualmente');
-ok(env.ss.getSheetByName('Dashboard').protections[0].editors.length === 1, 'Dashboard: só o proprietário edita');
+const senha = R('getSettings_().SENHA_DASHBOARD');
+ok(/^[a-z2-9]{8}$/.test(senha), 'senha do dashboard criada automaticamente: ' + senha);
 const boot = JSON.parse(R('safeJson_(buildBootstrap_(getSettings_()))').replace(/\\u003c/g, '<').replace(/\\u003e/g, '>').replace(/\\u0026/g, '&'));
 ok(boot.clinic.logoUrl.startsWith('data:image/webp;base64,') && boot.clinic.name === 'Clínica Gastrus', 'logomarca da Gastrus embutida e nome Clínica Gastrus');
 ok(boot.fields.find(f => f.id === 'motivo').options.map(o => o.value).join(' ; ') === 'Férias / Recesso ; Congresso / Curso / Evento Científico ; Compromisso Pessoal / Saúde ; Reunião Clínica / Administrativa ; Outro', 'motivos do modelo oficial');
 ok(R('doGet().html').includes('Clínica Gastrus') && R('doGet().html').includes('desbloqueio de agenda'), 'formulário com nome da clínica e título oficial');
+ok(R("doGet({ parameter: { page: 'dashboard' } }).html").includes('"page":"dashboard"') && !R("doGet({ parameter: { page: 'dashboard' } }).html").includes(senha), 'página do dashboard não expõe a senha');
 
 const today = fmtDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');
 const add = (d) => { const p = today.split('-'); return new Date(Date.UTC(+p[0], +p[1]-1, +p[2]+d)).toISOString().slice(0,10); };
@@ -58,25 +62,28 @@ r = submit(with_({ nome: 'dra maria souza' }));
 ok(!r.ok && r.error.code === 'DUPLICATE', 'mesmos dados (nome com outra grafia) => aviso de duplicidade');
 ok(R('readTable_(getSheet_(SHEETS.RESPONSES))').rows.length === 2, 'continua 2 linhas');
 
-console.log('Dashboard');
+console.log('Dashboard no site');
 ok(submit(with_({ dataInicial: add(40), dataFinal: add(41), tipoAtendimento: 'Ambos', motivo: 'Reunião Clínica / Administrativa' })).ok, 'terceira resposta');
-const dsh = env.ss.getSheetByName('Dashboard');
-const dv = (r, c) => dsh.getRange(r, c).getDisplayValues()[0][0];
-ok(dsh.charts.length === 4, '4 gráficos: ' + dsh.charts.map(c => c.opts.title).join(' | '));
-ok(dv(5, 2) === '3' && dv(5, 5) === '2' && dv(5, 8) === '2' && dv(5, 11) === '8', 'indicadores: 3 respostas, 2 médicos, 2 nos próximos 30 dias, 8 dias');
-const reason = dsh.charts.find(c => c.opts.title === 'Motivos do desbloqueio');
-ok(reason.ranges[0].getDisplayValues().length === 4, 'gráfico de motivos com 3 motivos');
-ok(dv(42, 2) === 'Dra. Maria Souza' && dv(43, 2) === 'Paulo Reis' && dv(43, 10) === 'Outro: - plantão extra', 'próximos desbloqueios, com o "outro motivo" escrito');
-ok(dv(61, 2) === 'Dra. Maria Souza' && dv(61, 8) === '2', 'médicos com mais respostas (mesmo médico agrupado)');
-const ids = dsh.charts.map(c => c.id).join();
-submit(with_({ nome: 'Ana Costa', especialidade: 'Hepatologia', dataInicial: add(7), dataFinal: add(7) }));
-ok(dv(5, 2) === '4' && dsh.charts.map(c => c.id).join() === ids, 'nova resposta atualiza o dashboard sem duplicar gráficos');
+ok(R("getDashboard('errada')").error.code === 'AUTH', 'senha errada não mostra nada');
+ok(R("getDashboard('')").error.code === 'AUTH', 'sem senha não mostra nada');
+const dres = R('getDashboard(getSettings_().SENHA_DASHBOARD)');
+ok(dres.ok, 'senha certa abre o dashboard');
+const dd = dres.data;
+ok(dd.kpis.total === 3 && dd.kpis.doctors === 2 && dd.kpis.upcoming30 === 2 && dd.kpis.blockedDays === 8, 'indicadores: 3 respostas, 2 médicos, 2 nos próximos 30 dias, 8 dias');
+ok(dd.byMonth.length === 12 && dd.byMonth[11].value === 3, 'respostas por mês (12 meses)');
+ok(dd.byReason.length === 3 && dd.byType.map(x => x.label).join() === 'Consulta,Exame,Ambos', 'motivos e tipos de atendimento');
+ok(dd.upcoming[0].name === 'Dra. Maria Souza' && dd.upcoming[1].reason === 'Outro: - plantão extra', 'próximos desbloqueios, com o "outro motivo" escrito');
+ok(dd.topDoctors[0].name === 'Dra. Maria Souza' && dd.topDoctors[0].total === 2, 'médicos com mais respostas (mesmo médico agrupado)');
+ok(!env.ss.getSheetByName('Dashboard'), 'não existe aba Dashboard na planilha');
 ok(R('computeDashboard_([])').kpis.total === 0, 'dashboard vazio não quebra');
+for (let k = 0; k < 20; k++) R(`getDashboard('x${k}')`);
+ok(R('getDashboard(getSettings_().SENHA_DASHBOARD)').error.code === 'LOCKED', 'bloqueio após 20 senhas erradas');
+env.state.cache = {};
 
 console.log('Segurança');
 env.state.activeUser = '';
 let threw = ''; try { R('setup()'); } catch (e) { threw = e.message; } ok(/permitida/.test(threw), 'visitante anônimo não executa setup()');
-threw = ''; try { R('menuRefreshDashboard()'); } catch (e) { threw = e.message; } ok(/permitida/.test(threw), 'visitante anônimo não usa funções do menu');
+threw = ''; try { R('menuOpenSettings()'); } catch (e) { threw = e.message; } ok(/permitida/.test(threw), 'visitante anônimo não usa funções do menu');
 for (let i = 0; i < 12; i++) submit(with_({ nome: 'Carlos Lima', dataInicial: add(100 + i), dataFinal: add(100 + i) }));
 ok(submit(with_({ nome: 'Carlos Lima', dataInicial: add(200), dataFinal: add(200) })).error.code === 'RATE_LIMIT', 'limite de respostas por médico por hora');
 ok(submit(with_({ nome: 'Rita Alves', motivo: 'Outro', outroMotivo: '=IMPORTXML("http://x")' })).ok &&

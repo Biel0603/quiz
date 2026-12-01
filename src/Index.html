@@ -91,6 +91,42 @@
         </div>
       </div>
     </section>
+    <!-- ============================ DASHBOARD (?page=dashboard) ============================ -->
+    <section id="view-dashboard" hidden>
+      <div class="card dash-login" id="dash-login">
+        <div class="card-header">
+          <div class="card-icon"><span class="icon">lock</span></div>
+          <div>
+            <div class="card-title">Dashboard de desbloqueios</div>
+            <div class="card-desc">Acesso restrito ao setor. Informe a senha do dashboard.</div>
+          </div>
+        </div>
+        <form id="dash-login-form" novalidate>
+          <div class="field">
+            <label for="dash-pass">Senha</label>
+            <input class="input" type="password" id="dash-pass" autocomplete="current-password" maxlength="100">
+          </div>
+          <div class="notice danger mt-2" id="dash-error" hidden><span class="icon">error</span><span id="dash-error-text"></span></div>
+          <div class="submit-actions"><button type="submit" class="btn btn-primary btn-lg" id="dash-enter"><span class="icon">login</span> Entrar</button></div>
+        </form>
+      </div>
+
+      <div id="dash-content" hidden>
+        <div class="dash-toolbar">
+          <div>
+            <h1 class="dash-title">Dashboard de desbloqueios</h1>
+            <div class="dash-info" id="dash-info">—</div>
+          </div>
+          <div class="dash-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="dash-refresh"><span class="icon">refresh</span> Atualizar</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="dash-logout"><span class="icon">logout</span> Sair</button>
+          </div>
+        </div>
+        <div class="kpis" id="dash-kpis"></div>
+        <div class="dash-grid" id="dash-charts"></div>
+        <div class="dash-grid dash-tables" id="dash-tables"></div>
+      </div>
+    </section>
   </main>
 
   <footer class="app-footer" id="app-footer"></footer>

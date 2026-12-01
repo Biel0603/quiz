@@ -43,6 +43,8 @@ function createEnv(opts) {
     getMaxRows() { return this.maxRows; }
     insertRowsAfter(a, n) { this.maxRows += n; }
     setHiddenGridlines() { return this; }
+    hideSheet() { this.isHidden = true; return this; }
+    showSheet() { this.isHidden = false; return this; }
     getCharts() { return this.charts.slice(); }
     insertChart(c) { this.charts.push(c); }
     updateChart(c) { this.charts = this.charts.map(x => (x.id === c.id ? c : x)); }

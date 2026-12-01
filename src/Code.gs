@@ -1,7 +1,7 @@
 /**
  * =============================================================================
  *  CLÍNICA GASTRUS · SOLICITAÇÕES DE BLOQUEIO DE AGENDA
- *  Formulário do médico  ->  Google Planilhas  ->  Dashboard
+ *  Formulário do médico  ->  Google Planilhas (Respostas)  ->  Dashboard no site
  * =============================================================================
  *  Arquivo: Code.gs (lado servidor)
  *
@@ -13,7 +13,7 @@
  *    5. Configurações (aba "Configurações")
  *    6. Validação dos dados (servidor)
  *    7. Recebimento das respostas (chamado pelo formulário)
- *    8. Dashboard (aba "Dashboard")
+ *    8. Dashboard no site (?page=dashboard, protegido por senha)
  *    9. Utilitários
  *
  *  Segurança: só funções SEM "_" no final podem ser chamadas pelo navegador.
@@ -26,16 +26,15 @@
 
 const APP = Object.freeze({
   VERSION: '2.0.0',
-  STRUCTURE_VERSION: '4',
+  STRUCTURE_VERSION: '5',
   DEFAULT_TIMEZONE: 'America/Sao_Paulo',
   LOCK_TIMEOUT_MS: 25000,
   SUBMIT_LIMIT_PER_HOUR: 10,   // respostas por médico, por hora
   MAX_TEXT_LENGTH: 5000
 });
 
-/** Abas criadas automaticamente. */
+/** Abas criadas automaticamente. Especialidades e Configurações ficam ocultas: a planilha mostra só as Respostas. */
 const SHEETS = Object.freeze({
-  DASHBOARD: 'Dashboard',
   RESPONSES: 'Respostas',
   SPECIALTIES: 'Especialidades',
   SETTINGS: 'Configurações'
@@ -152,22 +151,29 @@ const DEFAULT_SETTINGS = [
   { key: 'ANTECEDENCIA_MINIMA_DIAS', value: '0', description: 'Dias mínimos de antecedência para a data inicial (0 = a partir de hoje).' },
   { key: 'PERIODO_MAXIMO_DIAS', value: '180', description: 'Quantidade máxima de dias em uma única resposta.' },
   { key: 'TELEFONE_CONTATO_SETOR', value: '', description: '(Opcional) Telefone exibido no rodapé para dúvidas.' },
-  { key: 'MENSAGEM_RODAPE', value: 'Dúvidas? Entre em contato com o setor de agendamento.', description: 'Texto do rodapé do formulário.' }
+  { key: 'MENSAGEM_RODAPE', value: 'Dúvidas? Entre em contato com o setor de agendamento.', description: 'Texto do rodapé do formulário.' },
+  { key: 'SENHA_DASHBOARD', value: '',
+    description: 'Senha para abrir o dashboard no site (link do formulário + ?page=dashboard). É criada automaticamente; troque quando quiser. Deixe vazio para desativar o dashboard.' }
 ];
 
 // =============================================================================
 // 2. APLICATIVO WEB
 // =============================================================================
 
-function doGet() {
+/**
+ *   /exec                 -> formulário dos médicos
+ *   /exec?page=dashboard  -> dashboard (pede a senha SENHA_DASHBOARD)
+ */
+function doGet(e) {
   try {
     ensureStructure_();
+    const page = String((e && e.parameter && e.parameter.page) || '').toLowerCase() === 'dashboard' ? 'dashboard' : 'form';
     const settings = getSettings_();
     const template = HtmlService.createTemplateFromFile('Index');
-    template.bootstrap = safeJson_(buildBootstrap_(settings));
+    template.bootstrap = safeJson_(buildBootstrap_(settings, page));
     template.clinicName = settings.NOME_CLINICA;
     return template.evaluate()
-      .setTitle('Desbloqueio de Agenda · ' + settings.NOME_CLINICA)
+      .setTitle((page === 'dashboard' ? 'Dashboard' : 'Desbloqueio de Agenda') + ' · ' + settings.NOME_CLINICA)
       .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
   } catch (err) {
     console.error('doGet', err && err.stack ? err.stack : err);
@@ -186,9 +192,10 @@ function include(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
-function buildBootstrap_(settings) {
+function buildBootstrap_(settings, page) {
   return {
     version: APP.VERSION,
+    page: page || 'form',
     clinic: {
       name: settings.NOME_CLINICA,
       subtitle: settings.SUBTITULO,
@@ -274,13 +281,19 @@ function buildStructure_(ss) {
       .forEach(function (r) { existing[String(r[0]).trim()] = true; });
   }
   const missing = DEFAULT_SETTINGS.filter(function (s) { return !existing[s.key]; })
-    .map(function (s) { return [s.key, s.value, s.description]; });
+    .map(function (s) { return [s.key, s.key === 'SENHA_DASHBOARD' ? newDashboardPassword_() : s.value, s.description]; });
   if (missing.length) set.getRange(set.getLastRow() + 1, 1, missing.length, 3).setNumberFormat('@').setValues(missing);
   set.setColumnWidth(1, 240).setColumnWidth(2, 320).setColumnWidth(3, 560);
   set.getRange(1, 3, Math.max(set.getLastRow(), 1), 1).setWrap(true);
 
-  // Dashboard (primeira aba)
-  ensureDashboardSheet_(ss);
+  // Versões anteriores tinham uma aba "Dashboard": agora o dashboard fica no site.
+  const oldDash = ss.getSheetByName('Dashboard');
+  if (oldDash && ss.getSheets().length > 1) ss.deleteSheet(oldDash);
+
+  // A planilha mostra só as Respostas; abas de ajuste ficam ocultas.
+  ss.setActiveSheet(resp);
+  ss.moveActiveSheet(1);
+  [spec, set].forEach(function (sh) { try { sh.hideSheet(); } catch (e) { /* ignora */ } });
 
   // Remove a aba padrão vazia
   ['Página1', 'Sheet1', 'Planilha1'].forEach(function (name) {
@@ -289,7 +302,15 @@ function buildStructure_(ss) {
   });
 
   PropertiesService.getScriptProperties().setProperty('STRUCTURE_SIGNATURE', structureSignature_());
-  refreshDashboardSafe_();
+}
+
+/** Senha aleatória inicial do dashboard (8 caracteres, sem letras ambíguas). */
+function newDashboardPassword_() {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid());
+  let out = '';
+  for (let i = 0; i < 8; i++) out += chars.charAt((bytes[i] & 0xff) % chars.length);
+  return out;
 }
 
 function ensureSheetWithHeaders_(ss, name, headers) {
@@ -319,7 +340,7 @@ function protectSheet_(sheet, warningOnly) {
     const p = protections.length ? protections[0] : sheet.protect();
     p.setDescription(warningOnly
       ? 'Respostas recebidas pelo formulário. Edite com cuidado.'
-      : 'Aba gerada automaticamente pelo sistema.');
+      : 'Aba protegida pelo sistema.');
     if (warningOnly) { p.setWarningOnly(true); return; }
     p.setWarningOnly(false);
     const me = Session.getEffectiveUser();
@@ -337,8 +358,8 @@ function onOpen() {
   try {
     SpreadsheetApp.getUi()
       .createMenu('🩺 Gastrus')
-      .addItem('Atualizar dashboard', 'menuRefreshDashboard')
-      .addItem('Exibir link do formulário', 'menuShowLink')
+      .addItem('Links e senha do dashboard', 'menuShowLink')
+      .addItem('Abrir configurações', 'menuOpenSettings')
       .addSeparator()
       .addItem('Instalar / reparar planilha', 'menuSetup')
       .addToUi();
@@ -350,12 +371,13 @@ function menuSetup() {
   try { ui.alert('Gastrus', setup(), ui.ButtonSet.OK); } catch (e) { ui.alert('Erro', String(e.message || e), ui.ButtonSet.OK); }
 }
 
-function menuRefreshDashboard() {
+function menuOpenSettings() {
   requireSpreadsheetEditor_();
-  renderDashboardSheet_(computeDashboard_(readAllResponses_()));
   const ss = getSpreadsheet_();
-  ss.setActiveSheet(ss.getSheetByName(SHEETS.DASHBOARD));
-  ss.toast('Dashboard atualizado.', 'Gastrus', 4);
+  const sheet = getSheet_(SHEETS.SETTINGS);
+  sheet.showSheet();
+  ss.setActiveSheet(sheet);
+  ss.toast('Edite a coluna "Valor". Para ocultar de novo: clique com o botão direito na aba > Ocultar página.', 'Gastrus', 8);
 }
 
 function menuShowLink() {
@@ -367,9 +389,14 @@ function menuShowLink() {
     ui.alert('Formulário ainda não publicado', 'No editor do Apps Script: Implantar > Nova implantação > Aplicativo da Web.', ui.ButtonSet.OK);
     return;
   }
+  const password = getSettings_().SENHA_DASHBOARD;
+  const dashUrl = url + '?page=dashboard';
   const html = '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6">' +
-    '<p><b>Link do formulário para os médicos:</b><br><a href="' + escapeHtml_(url) + '" target="_blank">' + escapeHtml_(url) + '</a></p></div>';
-  ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(560).setHeight(160), 'Link do formulário');
+    '<p><b>Formulário (enviar aos médicos):</b><br><a href="' + escapeHtml_(url) + '" target="_blank">' + escapeHtml_(url) + '</a></p>' +
+    '<p><b>Dashboard (somente para o setor):</b><br><a href="' + escapeHtml_(dashUrl) + '" target="_blank">' + escapeHtml_(dashUrl) + '</a></p>' +
+    '<p><b>Senha do dashboard:</b> ' + (password ? '<code style="font-size:15px;background:#f1f8e9;padding:2px 8px;border-radius:4px">' + escapeHtml_(password) + '</code>' : '<i>desativado (SENHA_DASHBOARD vazia)</i>') +
+    '<br><span style="color:#666;font-size:12px">Para trocar: menu 🩺 Gastrus &gt; Abrir configurações &gt; SENHA_DASHBOARD.</span></p></div>';
+  ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(600).setHeight(300), 'Links do sistema');
 }
 
 // =============================================================================
@@ -635,9 +662,7 @@ function submitResponse_(payload) {
   enforceRateLimit_('submit:' + normalizeKey_(values[FIELD_ROLES.name]), APP.SUBMIT_LIMIT_PER_HOUR, 3600,
     'Muitas respostas enviadas por este médico. Aguarde alguns minutos.');
 
-  const result = withLock_(function () { return saveResponse_(values, submissionId); });
-  if (!result.alreadyRegistered) refreshDashboardSafe_();
-  return result;
+  return withLock_(function () { return saveResponse_(values, submissionId); });
 }
 
 /** Grava a resposta sem duplicidade. Executado sob bloqueio. */
@@ -677,37 +702,41 @@ function saveResponse_(values, submissionId) {
 }
 
 // =============================================================================
-// 8. DASHBOARD (aba "Dashboard")
+// 8. DASHBOARD NO SITE (?page=dashboard, protegido por senha)
 // =============================================================================
-// Atualizado automaticamente a cada nova resposta. Também pelo menu
-// "🩺 Gastrus > Atualizar dashboard" (útil após editar a aba Respostas).
+// A senha fica na aba Configurações (SENHA_DASHBOARD). O navegador envia a
+// senha a cada consulta; nada do dashboard é entregue sem ela.
 
-const DASH = Object.freeze({
-  CHART_COLOR: '#5a9e32',   // verde (contraste 3,3:1 com o fundo branco)
-  CHART_W: 600,
-  CHART_H: 310,
-  KPI_ROW: 4,          // linhas 4 (rótulo) e 5 (valor)
-  CHART_ROW: 7,        // gráficos nas linhas 7 e 23
-  CHART_ROW_STEP: 16,
-  UPCOMING_ROW: 40,    // até 15 próximos bloqueios
-  DOCTORS_ROW: 59,     // até 10 médicos
-  DATA_ROW: 73,        // dados que alimentam os gráficos
-  LAST_COL: 13         // colunas B..M
-});
+const DASH_MAX_FAILS = 20;          // tentativas erradas permitidas...
+const DASH_LOCK_SECONDS = 600;      // ...a cada 10 minutos
 
-const DASH_KPIS = [
-  { key: 'total', label: 'Total de respostas' },
-  { key: 'doctors', label: 'Médicos que responderam' },
-  { key: 'upcoming30', label: 'Nos próximos 30 dias' },
-  { key: 'blockedDays', label: 'Total de dias de agenda' }
-];
+/** Retorna os dados do dashboard se a senha estiver correta. */
+function getDashboard(password) {
+  return respond_(function () {
+    checkDashboardPassword_(password);
+    return computeDashboard_(readAllResponses_());
+  });
+}
 
-const DASH_CHARTS = [
-  { key: 'byMonth', title: 'Respostas por mês (últimos 12 meses)', header: ['Mês', 'Respostas'], type: 'COLUMN' },
-  { key: 'bySpecialty', title: 'Respostas por especialidade', header: ['Especialidade', 'Respostas'], type: 'BAR' },
-  { key: 'byReason', title: 'Motivos do desbloqueio', header: ['Motivo', 'Respostas'], type: 'BAR' },
-  { key: 'byType', title: 'Tipo de atendimento', header: ['Tipo', 'Respostas'], type: 'BAR' }
-];
+function checkDashboardPassword_(password) {
+  const expected = String(getSettings_().SENHA_DASHBOARD || '').trim();
+  if (!expected) throw new AppError('DASH_OFF', 'O dashboard está desativado. Defina SENHA_DASHBOARD na aba Configurações da planilha.');
+  const cache = CacheService.getScriptCache();
+  const fails = Number(cache.get('dash_fails') || 0);
+  if (fails >= DASH_MAX_FAILS) throw new AppError('LOCKED', 'Muitas tentativas com senha errada. Aguarde 10 minutos.');
+  if (!safeEqual_(String(password || '').trim(), expected)) {
+    cache.put('dash_fails', String(fails + 1), DASH_LOCK_SECONDS);
+    Utilities.sleep(300);
+    throw new AppError('AUTH', 'Senha incorreta.');
+  }
+}
+
+function safeEqual_(a, b) {
+  const x = sha256Hex_(a), y = sha256Hex_(b);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return diff === 0;
+}
 
 const MONTHS_PT_ = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -783,135 +812,6 @@ function rankedList_(map, limit, otherLabel) {
   if (list.length <= limit) return list;
   const rest = list.slice(limit - 1).reduce(function (sum, x) { return sum + x.value; }, 0);
   return list.slice(0, limit - 1).concat([{ label: otherLabel, value: rest }]);
-}
-
-/** Atualiza o dashboard sem nunca impedir o registro da resposta. */
-function refreshDashboardSafe_() {
-  try {
-    renderDashboardSheet_(computeDashboard_(readAllResponses_()));
-  } catch (e) {
-    console.warn('Dashboard não atualizado: ' + (e && e.stack ? e.stack : e));
-  }
-}
-
-function ensureDashboardSheet_(ss) {
-  let sheet = ss.getSheetByName(SHEETS.DASHBOARD);
-  if (!sheet) {
-    sheet = ss.insertSheet(SHEETS.DASHBOARD);
-    ss.setActiveSheet(sheet);
-    ss.moveActiveSheet(1);
-  }
-  if (sheet.getMaxColumns() < DASH.LAST_COL + 1) sheet.insertColumnsAfter(sheet.getMaxColumns(), DASH.LAST_COL + 1 - sheet.getMaxColumns());
-  const needRows = DASH.DATA_ROW + 20;
-  if (sheet.getMaxRows() < needRows) sheet.insertRowsAfter(sheet.getMaxRows(), needRows - sheet.getMaxRows());
-  sheet.setHiddenGridlines(true);
-  sheet.setColumnWidth(1, 24);
-  for (let c = 2; c <= DASH.LAST_COL; c++) sheet.setColumnWidth(c, 100);
-  protectSheet_(sheet, false);
-  return sheet;
-}
-
-function renderDashboardSheet_(dash) {
-  const ss = getSpreadsheet_();
-  const sheet = ss.getSheetByName(SHEETS.DASHBOARD) || ensureDashboardSheet_(ss);
-  const settings = getSettings_();
-  const W = DASH.LAST_COL - 1;
-  const ink = '#191919', muted = '#666666', line = '#cfe6b5', tile = '#f1f8e9', brand = '#2f6b1f', headerBg = '#3a7d24';
-
-  // Título
-  sheet.getRange(1, 2, 2, W).clearContent();
-  sheet.getRange(1, 2).setValue('Dashboard · ' + settings.NOME_CLINICA + ' · Desbloqueios de agenda')
-    .setFontSize(18).setFontWeight('bold').setFontColor(brand);
-  sheet.getRange(2, 2).setValue('Atualizado automaticamente em ' + dash.generatedAt +
-    '. Esta aba é gerada pelo sistema a partir da aba "Respostas": não edite manualmente.')
-    .setFontColor(muted).setFontSize(10);
-  sheet.setRowHeight(1, 34);
-
-  // Indicadores (4 blocos de 3 colunas)
-  DASH_KPIS.forEach(function (k, i) {
-    const row = DASH.KPI_ROW;
-    const col = 2 + i * 3;
-    const labelR = sheet.getRange(row, col, 1, 3);
-    const valueR = sheet.getRange(row + 1, col, 1, 3);
-    labelR.merge();
-    valueR.merge();
-    sheet.getRange(row, col).setValue(k.label);
-    sheet.getRange(row + 1, col).setNumberFormat('0').setValue(dash.kpis[k.key]);
-    labelR.setFontColor(muted).setFontSize(10).setBackground(tile).setVerticalAlignment('bottom').setHorizontalAlignment('left');
-    valueR.setFontColor(ink).setFontSize(22).setFontWeight('bold').setBackground(tile).setVerticalAlignment('middle').setHorizontalAlignment('left');
-    sheet.getRange(row, col, 2, 3).setBorder(true, true, true, true, false, false, line, SpreadsheetApp.BorderStyle.SOLID);
-  });
-  sheet.setRowHeight(DASH.KPI_ROW, 24);
-  sheet.setRowHeight(DASH.KPI_ROW + 1, 42);
-
-  // Tabelas (área limpa e reescrita a cada atualização)
-  sheet.getRange(DASH.UPCOMING_ROW, 2, sheet.getMaxRows() - DASH.UPCOMING_ROW + 1, W).clear();
-  const writeTable = function (row, title, header, rows, emptyText) {
-    sheet.getRange(row, 2).setValue(title).setFontSize(13).setFontWeight('bold').setFontColor(brand);
-    sheet.getRange(row + 1, 2, 1, header.length).setValues([header]).setFontWeight('bold').setFontColor('#ffffff').setBackground(headerBg);
-    if (!rows.length) { sheet.getRange(row + 2, 2).setValue(emptyText).setFontColor(muted); return; }
-    const body = sheet.getRange(row + 2, 2, rows.length, header.length);
-    body.setNumberFormat('@');
-    body.setValues(rows.map(function (r) { return r.map(function (x) { return typeof x === 'number' ? String(x) : sanitizeCell_(String(x == null ? '' : x)); }); }));
-    body.setFontColor(ink).setBorder(true, true, true, true, false, true, line, SpreadsheetApp.BorderStyle.SOLID);
-  };
-  // Colunas vazias ('') dão espaço para textos longos ocuparem a célula ao lado.
-  writeTable(DASH.UPCOMING_ROW, 'Próximos desbloqueios',
-    ['Médico', '', 'Especialidade', '', 'Período', '', 'Horário', 'Tipo', 'Motivo', '', ''],
-    dash.upcoming.map(function (u) { return [u.name, '', u.specialty, '', u.period, '', u.hours, u.type, u.reason, '', '']; }),
-    'Nenhum desbloqueio futuro.');
-  writeTable(DASH.DOCTORS_ROW, 'Médicos com mais respostas',
-    ['Médico', '', '', 'Especialidade', '', '', 'Respostas', 'Dias'],
-    dash.topDoctors.map(function (d) { return [d.name, '', '', d.specialty, '', '', d.total, d.days]; }),
-    'Nenhuma resposta recebida ainda.');
-
-  // Dados dos gráficos (também servem como tabela de leitura)
-  sheet.getRange(DASH.DATA_ROW, 2).setValue('Dados dos gráficos').setFontSize(13).setFontWeight('bold').setFontColor(brand);
-  DASH_CHARTS.forEach(function (spec, idx) {
-    const items = dash[spec.key].length ? dash[spec.key] : [{ label: 'Sem dados', value: 0 }];
-    const row = DASH.DATA_ROW + 2;
-    const col = 2 + idx * 3;
-    const range = sheet.getRange(row, col, items.length + 1, 2);
-    range.setValues([spec.header].concat(items.map(function (it) { return [sanitizeCell_(String(it.label)), it.value]; })));
-    sheet.getRange(row, col, 1, 2).setFontWeight('bold').setFontColor('#ffffff').setBackground(headerBg);
-    sheet.getRange(row + 1, col, items.length, 1).setNumberFormat('@');
-    sheet.getRange(row + 1, col + 1, items.length, 1).setNumberFormat('0');
-    range.setBorder(true, true, true, true, false, true, line, SpreadsheetApp.BorderStyle.SOLID);
-    ensureDashboardChart_(sheet, spec, idx, range);
-  });
-  SpreadsheetApp.flush();
-}
-
-/** Cria cada gráfico uma única vez; depois só ajusta o intervalo quando o tamanho muda. */
-function ensureDashboardChart_(sheet, spec, idx, range) {
-  const existing = sheet.getCharts().filter(function (c) { return c.getOptions().get('title') === spec.title; })[0];
-  if (existing) {
-    const cur = existing.getRanges()[0];
-    if (cur && cur.getA1Notation() === range.getA1Notation()) return;
-    sheet.updateChart(existing.modify().clearRanges().addRange(range).build());
-    return;
-  }
-  const axisText = { color: '#666666', fontSize: 10 };
-  const valueAxis = { minValue: 0, format: '0', gridlines: { color: '#e6e6e6' }, baselineColor: '#bdbdbd', textStyle: axisText };
-  const catAxis = { textStyle: axisText, gridlines: { color: 'transparent' } };
-  const isBar = spec.type === 'BAR';
-  sheet.insertChart(sheet.newChart()
-    .setChartType(isBar ? Charts.ChartType.BAR : Charts.ChartType.COLUMN)
-    .addRange(range)
-    .setNumHeaders(1)
-    .setPosition(DASH.CHART_ROW + Math.floor(idx / 2) * DASH.CHART_ROW_STEP, idx % 2 === 0 ? 2 : 8, 0, 0)
-    .setOption('title', spec.title)
-    .setOption('titleTextStyle', { color: '#191919', fontSize: 13, bold: true })
-    .setOption('width', DASH.CHART_W)
-    .setOption('height', DASH.CHART_H)
-    .setOption('legend', { position: 'none' })
-    .setOption('colors', [DASH.CHART_COLOR])
-    .setOption('backgroundColor', '#ffffff')
-    .setOption('bar', { groupWidth: '62%' })
-    .setOption('hAxis', isBar ? valueAxis : catAxis)
-    .setOption('vAxis', isBar ? catAxis : valueAxis)
-    .setOption('series', { 0: { dataLabel: 'value' } })
-    .build());
 }
 
 // =============================================================================

@@ -1,8 +1,8 @@
 <script>
 /* =============================================================================
-   JavaScript.html — Formulário do médico (navegador)
+   JavaScript.html — Formulário do médico e Dashboard (navegador)
    Módulos: 1. Utilitários · 2. Comunicação · 3. Interface · 4. Validação
-            5. Identidade visual · 6. Formulário · 7. Inicialização
+            5. Identidade visual · 6. Formulário · 7. Dashboard · 8. Inicialização
    Toda validação feita aqui é repetida no servidor (Code.gs).
    ============================================================================= */
 (function () {
@@ -522,11 +522,184 @@
   };
 
   // ===========================================================================
-  // 7. INICIALIZAÇÃO
+  // 7. DASHBOARD (?page=dashboard) — acesso com a senha SENHA_DASHBOARD
+  // ===========================================================================
+  var Dash = {
+    KEY: 'gastrus.dash',
+    password: '',
+    timer: null,
+
+    session: {
+      get: function () { try { return sessionStorage.getItem(Dash.KEY) || ''; } catch (e) { return ''; } },
+      set: function (v) { try { sessionStorage.setItem(Dash.KEY, v); } catch (e) { /* ignora */ } },
+      clear: function () { try { sessionStorage.removeItem(Dash.KEY); } catch (e) { /* ignora */ } }
+    },
+
+    init: function () {
+      var self = this;
+      document.body.classList.add('is-dashboard');
+      renderBrand();
+      U.$('#brand-sub').textContent = 'Dashboard de desbloqueios de agenda';
+      U.$('#view-form').hidden = true;
+      U.$('#view-dashboard').hidden = false;
+      this.bindTooltip();
+      U.$('#dash-login-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var pass = U.$('#dash-pass').value.trim();
+        if (!pass) { self.showLoginError('Informe a senha.'); return; }
+        self.load(pass, U.$('#dash-enter'));
+      });
+      U.$('#dash-refresh').addEventListener('click', function () { self.load(self.password, this); });
+      U.$('#dash-logout').addEventListener('click', function () { self.logout(); });
+      var saved = this.session.get();
+      if (saved) this.load(saved); else setTimeout(function () { U.$('#dash-pass').focus(); }, 50);
+    },
+
+    showLoginError: function (msg) {
+      U.$('#dash-content').hidden = true;
+      U.$('#dash-login').hidden = false;
+      U.$('#dash-error-text').textContent = msg;
+      U.$('#dash-error').hidden = !msg;
+    },
+
+    load: function (pass, btn) {
+      var self = this;
+      if (btn) btn.disabled = true;
+      UI.loader(true, 'Carregando dashboard...');
+      callServer('getDashboard', pass).then(function (data) {
+        self.password = pass;
+        self.session.set(pass);
+        U.$('#dash-pass').value = '';
+        U.$('#dash-error').hidden = true;
+        U.$('#dash-login').hidden = true;
+        U.$('#dash-content').hidden = false;
+        self.render(data);
+        clearInterval(self.timer);
+        self.timer = setInterval(function () { self.silentRefresh(); }, 120000);
+      }).catch(function (err) {
+        self.session.clear();
+        self.showLoginError((err && err.message) || 'Não foi possível abrir o dashboard.');
+      }).then(function () {
+        UI.loader(false);
+        if (btn) btn.disabled = false;
+      });
+    },
+
+    silentRefresh: function () {
+      var self = this;
+      if (document.hidden || !this.password) return;
+      callServer('getDashboard', this.password).then(function (d) { self.render(d); }).catch(function () { /* tenta de novo depois */ });
+    },
+
+    logout: function () {
+      clearInterval(this.timer);
+      this.password = '';
+      this.session.clear();
+      this.showLoginError('');
+      U.$('#dash-pass').focus();
+    },
+
+    bindTooltip: function () {
+      var root = U.$('#view-dashboard');
+      var tip = document.createElement('div');
+      tip.className = 'chart-tip';
+      tip.hidden = true;
+      document.body.appendChild(tip);
+      var place = function (x, y) {
+        var w = tip.offsetWidth, h = tip.offsetHeight;
+        tip.style.left = Math.min(window.innerWidth - w - 8, Math.max(8, x + 14)) + 'px';
+        tip.style.top = (y - h - 12 < 8 ? y + 16 : y - h - 12) + 'px';
+      };
+      var show = function (el, x, y) {
+        tip.innerHTML = '<div>' + U.esc(el.dataset.tipLabel) + '</div><b>' + U.esc(el.dataset.tipValue) + '</b>';
+        tip.hidden = false;
+        place(x, y);
+      };
+      root.addEventListener('mouseover', function (ev) { var el = ev.target.closest('[data-tip-label]'); if (el) show(el, ev.clientX, ev.clientY); });
+      root.addEventListener('mousemove', function (ev) { if (!tip.hidden) place(ev.clientX, ev.clientY); });
+      root.addEventListener('mouseout', function (ev) { var el = ev.target.closest('[data-tip-label]'); if (el && !el.contains(ev.relatedTarget)) tip.hidden = true; });
+      root.addEventListener('focusin', function (ev) { var el = ev.target.closest('[data-tip-label]'); if (el) { var r = el.getBoundingClientRect(); show(el, r.left + r.width / 2, r.top); } });
+      root.addEventListener('focusout', function () { tip.hidden = true; });
+    },
+
+    render: function (d) {
+      var k = d.kpis;
+      U.$('#dash-info').textContent = 'Atualizado em ' + d.generatedAt + ' · atualiza sozinho a cada 2 minutos';
+
+      var tiles = [
+        { label: 'Total de respostas', value: k.total, icon: 'assignment', note: 'Desde o início' },
+        { label: 'Médicos que responderam', value: k.doctors, icon: 'stethoscope', note: 'Nomes distintos' },
+        { label: 'Nos próximos 30 dias', value: k.upcoming30, icon: 'event_upcoming', note: 'Desbloqueios que começam até lá' },
+        { label: 'Total de dias de agenda', value: k.blockedDays, icon: 'event_busy', note: 'Soma dos dias informados' }
+      ];
+      U.$('#dash-kpis').innerHTML = tiles.map(function (t) {
+        return '<div class="kpi"><div class="kpi-top">' + U.esc(t.label) + '<span class="kpi-icon">' + U.icon(t.icon) + '</span></div>' +
+          '<div class="kpi-value">' + U.esc(t.value) + '</div><div class="kpi-note">' + U.esc(t.note) + '</div></div>';
+      }).join('');
+
+      var pct = function (n, total) { return total ? Math.round((n / total) * 100) + '%' : '0%'; };
+      var card = function (title, sub, inner) {
+        return '<div class="card"><div class="chart-title">' + U.esc(title) + '</div><div class="chart-sub">' + U.esc(sub) + '</div>' + inner + '</div>';
+      };
+      var hbars = function (items) {
+        var total = items.reduce(function (a, x) { return a + x.value; }, 0);
+        var max = Math.max.apply(null, items.map(function (x) { return x.value; }).concat([0]));
+        if (!total) return '<div class="chart-empty">Sem respostas ainda.</div>';
+        return '<ul class="hbars">' + items.map(function (x) {
+          return '<li class="hbar" tabindex="0" data-tip-label="' + U.esc(x.label) + '" data-tip-value="' + x.value + ' resposta(s) · ' + pct(x.value, total) + '">' +
+            '<span class="hbar-label">' + U.esc(x.label) + '</span>' +
+            '<span class="hbar-track">' + (x.value ? '<span class="hbar-fill" style="width:' + ((x.value / max) * 100).toFixed(1) + '%"></span>' : '') + '</span>' +
+            '<span class="hbar-value">' + x.value + '</span></li>';
+        }).join('') + '</ul>';
+      };
+      var columns = function (items) {
+        var max = Math.max.apply(null, items.map(function (x) { return x.value; }).concat([0]));
+        if (!max) return '<div class="chart-empty">Sem respostas nos últimos 12 meses.</div>';
+        var top = max <= 4 ? 4 : Math.ceil(max / 4) * 4;
+        var lines = [0, top / 2, top].map(function (v, i) {
+          return '<div class="gl' + (i === 0 ? ' base' : '') + '" style="top:' + (100 - (v / top) * 100) + '%"><span>' + v + '</span></div>';
+        }).join('');
+        return '<div class="vchart"><div class="vchart-grid">' + lines + '</div><div class="vbars">' + items.map(function (x) {
+          return '<div class="vbar" tabindex="0" data-tip-label="' + U.esc(x.label) + '" data-tip-value="' + x.value + ' resposta(s)">' +
+            '<div class="vbar-plot">' + (x.value ? '<div class="vbar-fill" style="height:' + ((x.value / top) * 100).toFixed(1) + '%"></div>' : '') + '</div>' +
+            '<div class="vbar-label">' + U.esc(x.label) + '</div></div>';
+        }).join('') + '</div></div>';
+      };
+      var typeLabel = function (t) { return t === 'Ambos' ? 'Consulta e exame' : t; };
+
+      U.$('#dash-charts').innerHTML =
+        card('Respostas por mês', 'Últimos 12 meses, pela data da solicitação', columns(d.byMonth)) +
+        card('Por especialidade', 'Especialidades com mais respostas', hbars(d.bySpecialty)) +
+        card('Motivos do desbloqueio', 'Motivos informados pelos médicos', hbars(d.byReason)) +
+        card('Tipo de atendimento', 'Consulta, exame ou os dois', hbars(d.byType.map(function (x) { return { label: typeLabel(x.label), value: x.value }; })));
+
+      var upcoming = d.upcoming.length
+        ? '<div class="table-wrap"><table class="table"><thead><tr><th>Médico</th><th>Período</th><th>Tipo</th><th>Motivo</th></tr></thead><tbody>' +
+          d.upcoming.map(function (u) {
+            return '<tr><td data-label="Médico"><div><div class="cell-main">' + U.esc(u.name) + '</div><div class="cell-sub">' + U.esc(u.specialty) + '</div></div></td>' +
+              '<td data-label="Período"><div><div>' + U.esc(u.period) + '</div><div class="cell-sub">' + U.esc(u.hours) + '</div></div></td>' +
+              '<td data-label="Tipo">' + U.esc(typeLabel(u.type)) + '</td><td data-label="Motivo">' + U.esc(u.reason) + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+        : '<div class="chart-empty">Nenhum desbloqueio futuro.</div>';
+      var doctors = d.topDoctors.length
+        ? '<div class="table-wrap"><table class="table"><thead><tr><th>Médico</th><th>Especialidade</th><th>Respostas</th><th>Dias</th></tr></thead><tbody>' +
+          d.topDoctors.map(function (m) {
+            return '<tr><td data-label="Médico"><span class="cell-main">' + U.esc(m.name) + '</span></td><td data-label="Especialidade">' + U.esc(m.specialty) + '</td>' +
+              '<td data-label="Respostas"><b>' + m.total + '</b></td><td data-label="Dias">' + m.days + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+        : '<div class="chart-empty">Nenhuma resposta recebida ainda.</div>';
+      U.$('#dash-tables').innerHTML =
+        card('Próximos desbloqueios', 'Em ordem de data de início', upcoming) +
+        card('Médicos com mais respostas', 'Os 10 que mais solicitaram', doctors);
+    }
+  };
+
+  // ===========================================================================
+  // 8. INICIALIZAÇÃO
   // ===========================================================================
   function start() {
     try {
-      Form.init();
+      if (BOOT.page === 'dashboard') Dash.init(); else Form.init();
     } catch (e) {
       console.error(e);
       UI.toast('error', 'Erro ao carregar o formulário', 'Recarregue a página. Se o problema persistir, contate o setor de agendamento.');

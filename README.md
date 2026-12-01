@@ -3,7 +3,7 @@
 Formulário de **Solicitação de Desbloqueio de Agenda Médica**, no mesmo modelo do papel da clínica: o médico informa quem é, se o desbloqueio é de consulta, exame ou os dois, os dias e o motivo.
 
 ```
-Médico preenche o formulário  →  resposta cai na planilha  →  dashboard se atualiza sozinho
+Médico preenche o formulário  →  resposta cai na planilha  →  dashboard no site, sempre atualizado
 ```
 
 Roda no **Google Apps Script** e no **Google Planilhas**, sem custo e sem hospedagem externa.
@@ -14,7 +14,7 @@ Roda no **Google Apps Script** e no **Google Planilhas**, sem custo e sem hosped
 
 | Arquivo (pasta `src/`) | Função |
 |---|---|
-| `Code.gs` | Servidor: recebe e valida as respostas, grava na planilha e monta o dashboard |
+| `Code.gs` | Servidor: recebe e valida as respostas, grava na planilha e calcula o dashboard |
 | `Index.html` | Página do formulário |
 | `CSS.html` | Visual (azul, branco e cinza; funciona no celular) |
 | `JavaScript.html` | Comportamento do formulário (validação e envio) |
@@ -22,21 +22,36 @@ Roda no **Google Apps Script** e no **Google Planilhas**, sem custo e sem hosped
 
 ## 2. A planilha
 
-O sistema cria estas abas automaticamente:
+Ao abrir a planilha, você vê **só a aba Respostas**: uma linha por resposta, com a data da solicitação automática. Editar à mão mostra um aviso de confirmação.
 
-| Aba | Conteúdo |
+Duas abas de ajuste ficam **ocultas**:
+
+| Aba oculta | Conteúdo |
 |---|---|
-| **Dashboard** | Indicadores, 4 gráficos e tabelas. **Atualiza sozinha a cada nova resposta** |
-| **Respostas** | Uma linha por resposta, com data e hora automáticas. Editar à mão mostra um aviso de confirmação |
 | **Especialidades** | Lista do campo "Especialidade" (coluna "Ativa" = SIM/NÃO) |
-| **Configurações** | Nome da clínica, logomarca, motivos, rodapé etc. Não precisa mexer no código |
+| **Configurações** | Nome da clínica, logomarca, motivos, rodapé e **senha do dashboard** |
 
-**O dashboard traz:**
+Para abrir: **🩺 Gastrus > Abrir configurações**, ou clique no ícone **☰** (todas as páginas), no canto inferior esquerdo da planilha.
+
+## 2b. Dashboard no site
+
+O dashboard fica no **mesmo link do formulário, com `?page=dashboard` no final**, e pede uma **senha**:
+
+```
+https://script.google.com/macros/s/.../exec?page=dashboard
+```
+
+- A senha é criada sozinha na instalação. Para ver o link e a senha: **🩺 Gastrus > Links e senha do dashboard**.
+- Para trocar a senha: **🩺 Gastrus > Abrir configurações** e altere **SENHA_DASHBOARD**. Deixe vazio para desligar o dashboard.
+- Os médicos recebem só o link do formulário. **Não divulgue o link do dashboard nem a senha**, porque o dashboard mostra os nomes dos médicos.
+- Depois de 20 senhas erradas, o dashboard bloqueia por 10 minutos.
+
+**O que ele mostra** (lido direto da aba Respostas, sempre atualizado e recarregado sozinho a cada 2 minutos):
 - **Indicadores:** total de respostas, médicos que responderam, desbloqueios nos próximos 30 dias e total de dias de agenda.
-- **Gráficos:** respostas por mês (últimos 12 meses), por especialidade, por motivo e por tipo de atendimento.
+- **Gráficos:** respostas por mês (últimos 12 meses), por especialidade, por motivo e por tipo de atendimento. Passe o mouse para ver os detalhes.
 - **Tabelas:** próximos desbloqueios (por data) e médicos com mais respostas.
 
-Se você apagar ou corrigir linhas na aba *Respostas*, use **🩺 Gastrus > Atualizar dashboard** para recalcular.
+Funciona no computador e no celular.
 
 ## 3. Instalação rápida (2 arquivos, cerca de 5 minutos)
 
@@ -64,8 +79,8 @@ A pasta **`instalacao-rapida/`** tem o sistema inteiro em só 2 arquivos: `Code.
 1. Selecione a função **`setup`** e clique em **Executar**.
 2. Clique em **Revisar permissões**, escolha a conta e clique em **Permitir**.
    - Se aparecer *"O Google não verificou este app"*, clique em **Avançado > Acessar (não seguro)**. Esse aviso é normal em scripts próprios.
-   - Permissões pedidas: **planilhas** (gravar as respostas e montar o dashboard), **menu na planilha** e **seu e-mail** (confirmar que só editores usam o menu).
-3. Volte à planilha e recarregue a página (F5). As abas e o menu **🩺 Gastrus** aparecem.
+   - Permissões pedidas: **planilhas** (gravar e ler as respostas), **menu na planilha** e **seu e-mail** (confirmar que só editores usam o menu).
+3. Volte à planilha e recarregue a página (F5). A aba **Respostas** e o menu **🩺 Gastrus** aparecem.
 
 ### 3b.3 Publicar o formulário
 1. No Apps Script, clique em **Implantar > Nova implantação > (engrenagem) Aplicativo da Web**.
@@ -74,7 +89,7 @@ A pasta **`instalacao-rapida/`** tem o sistema inteiro em só 2 arquivos: `Code.
    - **Quem pode acessar:** **Qualquer pessoa** (os médicos não precisam de conta Google)
 3. Clique em **Implantar** e copie a **URL do app da Web**. Esse é o **link do formulário** que vai para os médicos (por WhatsApp, e-mail ou QR Code).
 
-O menu **🩺 Gastrus > Exibir link do formulário** mostra esse link a qualquer momento.
+O menu **🩺 Gastrus > Links e senha do dashboard** mostra o link do formulário, o link do dashboard e a senha a qualquer momento.
 
 **Depois de alterar o código:** **Implantar > Gerenciar implantações > ✏️ > Versão: Nova versão > Implantar**. O link continua o mesmo.
 
@@ -85,6 +100,7 @@ O menu **🩺 Gastrus > Exibir link do formulário** mostra esse link a qualquer
 | `NOME_CLINICA` | Já vem como **Clínica Gastrus** |
 | `SUBTITULO` | Texto abaixo do nome |
 | `LOGO_URL` | A logomarca da Gastrus já vem embutida; deixe vazio. Para trocar, informe um link público. No Google Drive: compartilhe como "Qualquer pessoa com o link" e use `https://drive.google.com/thumbnail?id=ID_DO_ARQUIVO&sz=w400` |
+| `SENHA_DASHBOARD` | Senha do dashboard no site (criada automaticamente). Vazio = dashboard desligado |
 | `MOTIVOS` | Opções do motivo, separadas por `;`. Já vêm as do modelo oficial; mantenha `Outro` para o campo de texto aparecer |
 | `ANTECEDENCIA_MINIMA_DIAS` | 0 = permite a partir de hoje |
 | `PERIODO_MAXIMO_DIAS` | Máximo de dias numa única resposta |
@@ -111,7 +127,7 @@ As mudanças valem na próxima vez que o formulário for aberto, sem republicar.
 - **Sem duplicidade:** clique duplo ou reenvio não geram outra linha. Uma resposta com os mesmos dados (médico, tipo, datas e horários) recebe o aviso "você já enviou". O nome é comparado sem acentos e sem "Dr./Dra.".
 - **Proteção da planilha:**
   - os médicos não têm acesso à planilha, só ao formulário;
-  - a aba Dashboard só pode ser editada pelo dono;
+  - o dashboard do site só abre com senha;
   - a aba Respostas pede confirmação antes de qualquer edição manual;
   - textos que começam com `=` nunca viram fórmula.
 - **Abuso:** há uma armadilha anti-robô e um limite de 10 respostas por médico por hora.
@@ -135,7 +151,7 @@ A coluna nova é criada sozinha na aba *Respostas*. Tipos aceitos: `text`, `emai
 |---|---|
 | "Formulário indisponível" | Execute `setup` no editor e confira os nomes dos arquivos (`Index`, `CSS`, `JavaScript`) |
 | Mudança no código não aparece | Publique uma **nova versão** da implantação |
-| Dashboard desatualizado após editar a planilha | **🩺 Gastrus > Atualizar dashboard** |
+| Esqueci a senha do dashboard | **🩺 Gastrus > Links e senha do dashboard** |
 | Logomarca não aparece | A imagem precisa estar pública (https) |
 
 ## 8. Testes (uso técnico)
@@ -144,4 +160,4 @@ A coluna nova é criada sozinha na aba *Respostas*. Tipos aceitos: `text`, `emai
 node tests/test-server.js
 ```
 
-Executa o `Code.gs` real com os serviços do Google simulados e confere 37 cenários: validação, gravação na planilha, duplicidade, dashboard e segurança.
+Executa o `Code.gs` real com os serviços do Google simulados e confere 44 cenários: validação, gravação na planilha, duplicidade, dashboard e segurança.

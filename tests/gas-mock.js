@@ -44,6 +44,8 @@ function createEnv(opts) {
     insertRowsAfter(a, n) { this.maxRows += n; }
     setHiddenGridlines() { return this; }
     hideSheet() { this.isHidden = true; return this; }
+    isSheetHidden() { return !!this.isHidden; }
+    getIndex() { return state.order.indexOf(this.name) + 1; }
     showSheet() { this.isHidden = false; return this; }
     getCharts() { return this.charts.slice(); }
     insertChart(c) { this.charts.push(c); }

@@ -168,7 +168,8 @@ const DEFAULT_SETTINGS = [
  */
 function doGet(e) {
   try {
-    ensureStructure_();
+    // Ajustes da planilha nunca impedem o formulário de abrir.
+    try { ensureStructure_(); } catch (structErr) { console.error('ensureStructure_', structErr && structErr.stack ? structErr.stack : structErr); }
     const page = isDashboardRequest_(e) ? 'dashboard' : 'form';
     const settings = getSettings_();
     const template = HtmlService.createTemplateFromFile('Index');
@@ -281,7 +282,7 @@ function buildStructure_(ss) {
   const resp = ensureSheetWithHeaders_(ss, SHEETS.RESPONSES, responseHeaders_());
   const map = headerMap_(resp).map;
   // Colunas técnicas e colunas de versões anteriores ("Outro Motivo") ficam ocultas.
-  HIDDEN_COLUMNS.concat(['Outro Motivo']).forEach(function (h) { if (map[h] !== undefined) resp.hideColumns(map[h] + 1); });
+  HIDDEN_COLUMNS.concat(['Outro Motivo']).forEach(function (h) { try { if (map[h] !== undefined) resp.hideColumns(map[h] + 1); } catch (e) { /* ignora */ } });
   protectSheet_(resp, true);
 
   // Especialidades
@@ -311,18 +312,21 @@ function buildStructure_(ss) {
   set.getRange(1, 3, Math.max(set.getLastRow(), 1), 1).setWrap(true);
 
   // Versões anteriores tinham uma aba "Dashboard": agora o dashboard fica no site.
-  const oldDash = ss.getSheetByName('Dashboard');
-  if (oldDash && ss.getSheets().length > 1) ss.deleteSheet(oldDash);
+  try {
+    const oldDash = ss.getSheetByName('Dashboard');
+    if (oldDash && ss.getSheets().length > 1) ss.deleteSheet(oldDash);
+  } catch (e) { console.warn('Aba Dashboard antiga: ' + e); }
 
   // A planilha mostra só as Respostas; abas de ajuste ficam ocultas.
-  ss.setActiveSheet(resp);
-  ss.moveActiveSheet(1);
-  [spec, set].forEach(function (sh) { try { sh.hideSheet(); } catch (e) { /* ignora */ } });
+  try { if (resp.getIndex() !== 1) { ss.setActiveSheet(resp); ss.moveActiveSheet(1); } } catch (e) { console.warn('Ordem das abas: ' + e); }
+  [spec, set].forEach(function (sh) { try { if (!sh.isSheetHidden()) sh.hideSheet(); } catch (e) { /* ignora */ } });
 
   // Remove a aba padrão vazia
   ['Página1', 'Sheet1', 'Planilha1'].forEach(function (name) {
-    const sh = ss.getSheetByName(name);
-    if (sh && sh.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(sh);
+    try {
+      const sh = ss.getSheetByName(name);
+      if (sh && sh.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(sh);
+    } catch (e) { /* ignora */ }
   });
 
   PropertiesService.getScriptProperties().setProperty('STRUCTURE_SIGNATURE', structureSignature_());

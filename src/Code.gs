@@ -167,8 +167,8 @@ function doGet() {
     console.error('doGet', err && err.stack ? err.stack : err);
     const message = err instanceof AppError ? err.message : 'Não foi possível carregar o formulário. Tente novamente em instantes.';
     return HtmlService.createHtmlOutput(
-      '<div style="font-family:Arial,sans-serif;max-width:560px;margin:60px auto;padding:24px;border:1px solid #dbe3ee;border-radius:12px;color:#1e293b">' +
-      '<h2 style="color:#0d47a1;margin-top:0">Formulário indisponível</h2><p>' + escapeHtml_(message) + '</p></div>')
+      '<div style="font-family:Arial,sans-serif;max-width:560px;margin:60px auto;padding:24px;border:1px solid #cfe6b5;border-radius:12px;color:#1e293b">' +
+      '<h2 style="color:#2f6b1f;margin-top:0">Formulário indisponível</h2><p>' + escapeHtml_(message) + '</p></div>')
       .setTitle('Formulário indisponível')
       .addMetaTag('viewport', 'width=device-width, initial-scale=1');
   }
@@ -299,7 +299,7 @@ function ensureSheetWithHeaders_(ss, name, headers) {
     sheet.getRange(1, startCol, 1, toAdd.length).setValues([toAdd]);
   }
   sheet.getRange(1, 1, 1, sheet.getLastColumn())
-    .setFontWeight('bold').setFontColor('#ffffff').setBackground('#0d47a1')
+    .setFontWeight('bold').setFontColor('#ffffff').setBackground('#3a7d24')
     .setVerticalAlignment('middle').setWrap(true);
   sheet.setFrozenRows(1);
   sheet.setRowHeight(1, 36);
@@ -677,7 +677,7 @@ function saveResponse_(values, submissionId) {
 // "🩺 Gastruns > Atualizar dashboard" (útil após editar a aba Respostas).
 
 const DASH = Object.freeze({
-  CHART_COLOR: '#257de0',
+  CHART_COLOR: '#5a9e32',   // verde (contraste 3,3:1 com o fundo branco)
   CHART_W: 600,
   CHART_H: 310,
   KPI_ROW: 4,          // linhas 4 (rótulo) e 5 (valor)
@@ -810,7 +810,7 @@ function renderDashboardSheet_(dash) {
   const sheet = ss.getSheetByName(SHEETS.DASHBOARD) || ensureDashboardSheet_(ss);
   const settings = getSettings_();
   const W = DASH.LAST_COL - 1;
-  const ink = '#191919', muted = '#666666', line = '#dbe3ee', tile = '#f2f7fd', brand = '#0d47a1';
+  const ink = '#191919', muted = '#666666', line = '#cfe6b5', tile = '#f1f8e9', brand = '#2f6b1f', headerBg = '#3a7d24';
 
   // Título
   sheet.getRange(1, 2, 2, W).clearContent();
@@ -842,7 +842,7 @@ function renderDashboardSheet_(dash) {
   sheet.getRange(DASH.UPCOMING_ROW, 2, sheet.getMaxRows() - DASH.UPCOMING_ROW + 1, W).clear();
   const writeTable = function (row, title, header, rows, emptyText) {
     sheet.getRange(row, 2).setValue(title).setFontSize(13).setFontWeight('bold').setFontColor(brand);
-    sheet.getRange(row + 1, 2, 1, header.length).setValues([header]).setFontWeight('bold').setFontColor('#ffffff').setBackground(brand);
+    sheet.getRange(row + 1, 2, 1, header.length).setValues([header]).setFontWeight('bold').setFontColor('#ffffff').setBackground(headerBg);
     if (!rows.length) { sheet.getRange(row + 2, 2).setValue(emptyText).setFontColor(muted); return; }
     const body = sheet.getRange(row + 2, 2, rows.length, header.length);
     body.setNumberFormat('@');
@@ -867,7 +867,7 @@ function renderDashboardSheet_(dash) {
     const col = 2 + idx * 3;
     const range = sheet.getRange(row, col, items.length + 1, 2);
     range.setValues([spec.header].concat(items.map(function (it) { return [sanitizeCell_(String(it.label)), it.value]; })));
-    sheet.getRange(row, col, 1, 2).setFontWeight('bold').setFontColor('#ffffff').setBackground(brand);
+    sheet.getRange(row, col, 1, 2).setFontWeight('bold').setFontColor('#ffffff').setBackground(headerBg);
     sheet.getRange(row + 1, col, items.length, 1).setNumberFormat('@');
     sheet.getRange(row + 1, col + 1, items.length, 1).setNumberFormat('0');
     range.setBorder(true, true, true, true, false, true, line, SpreadsheetApp.BorderStyle.SOLID);

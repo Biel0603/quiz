@@ -11,20 +11,22 @@
   <style>
 /* =============================================================================
    CSS.html — Estilos do formulário
-   Paleta: azul, branco e cinza. Ajuste as variáveis abaixo para a identidade
-   visual da clínica.
+   Paleta da Clínica Gastruns: verde claro e branco. Para trocar as cores,
+   ajuste só as variáveis abaixo.
    ============================================================================= */
 :root {
-  --primary: #1565c0;
-  --primary-700: #0d47a1;
-  --primary-900: #0a2f6b;
-  --primary-100: #e3eefb;
-  --primary-50: #f2f7fd;
-  --accent: #42a5f5;
+  --primary: #3a7d24;        /* botões e destaques (contraste 5:1 com branco) */
+  --primary-700: #2f6b1f;    /* hover */
+  --primary-900: #1f4d17;    /* títulos */
+  --primary-100: #e4f3d4;    /* fundos de ícones */
+  --primary-50: #f3faeb;     /* opção selecionada */
+  --accent: #8bc34a;         /* verde claro da marca */
+  --header-from: #a5d66f;    /* cabeçalho: verde claro */
+  --header-to: #d4ecb8;
 
   --gray-0: #ffffff;
-  --gray-25: #fbfcfe;
-  --gray-50: #f5f7fb;
+  --gray-25: #fbfdf9;
+  --gray-50: #f6faf1;
   --gray-100: #eef2f7;
   --gray-200: #e2e8f0;
   --gray-300: #cbd5e1;
@@ -37,7 +39,7 @@
   --success: #15803d; --success-bg: #dcfce7;
   --warning: #b45309; --warning-bg: #fef3c7;
   --danger:  #b91c1c; --danger-bg:  #fee2e2;
-  --info:    #0d47a1; --info-bg:    #e3eefb;
+  --info:    #2f6b1f; --info-bg:    #eef7e4;
 
   --radius-sm: 8px;
   --radius: 12px;
@@ -45,7 +47,7 @@
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, .06);
   --shadow: 0 4px 16px rgba(15, 23, 42, .07), 0 1px 3px rgba(15, 23, 42, .05);
   --shadow-lg: 0 20px 50px rgba(15, 23, 42, .18);
-  --focus: 0 0 0 3px rgba(66, 165, 245, .35);
+  --focus: 0 0 0 3px rgba(139, 195, 74, .45);
   --font: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
 }
 
@@ -84,8 +86,8 @@ p { margin: 0; }
 
 /* ---------------------------------------------------------------- Cabeçalho */
 .app-header {
-  background: linear-gradient(135deg, var(--primary-900) 0%, var(--primary-700) 55%, var(--primary) 100%);
-  color: #fff;
+  background: linear-gradient(135deg, var(--header-from) 0%, var(--header-to) 100%);
+  color: var(--primary-900);
   padding: 18px 16px 74px;
 }
 .header-inner { max-width: 1040px; margin: 0 auto; display: flex; align-items: center; gap: 14px; }
@@ -98,7 +100,7 @@ p { margin: 0; }
 .brand-logo .icon { color: var(--primary); font-size: 30px; }
 .brand-text { min-width: 0; }
 .brand-name { font-size: 19px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brand-sub { font-size: 13px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-sub { font-size: 13px; color: var(--primary-700); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header-actions { display: flex; align-items: center; gap: 8px; }
 
 /* ---------------------------------------------------------------- Layout */
@@ -128,7 +130,7 @@ p { margin: 0; }
 .notice {
   display: flex; gap: 10px; align-items: flex-start;
   padding: 12px 14px; border-radius: var(--radius); font-size: 13px; line-height: 1.5;
-  background: var(--info-bg); color: var(--primary-900); border: 1px solid #c4dbf6;
+  background: var(--info-bg); color: var(--primary-900); border: 1px solid #cfe6b5;
 }
 .notice .icon { font-size: 20px; margin-top: 1px; }
 .notice.warning { background: #fff8eb; color: #7c2d12; border-color: #fcd9a5; }
@@ -304,7 +306,7 @@ p { margin: 0; }
 @media print {
   body { background: #fff; font-size: 11pt; }
   .toasts, .loader, .app-footer, .submit-actions { display: none !important; }
-  .app-header { background: #fff !important; color: #000; padding: 0 0 12px; border-bottom: 2px solid #0d47a1; }
+  .app-header { background: #fff !important; color: #000; padding: 0 0 12px; border-bottom: 2px solid #3a7d24; }
   .container { margin: 12px 0 0; padding: 0; max-width: none; }
   .card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
 }

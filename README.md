@@ -117,7 +117,7 @@ As mudanças valem na próxima vez que o formulário for aberto, sem republicar.
    - **Nome do médico** e **especialidade**;
    - **consulta, exame ou consulta e exame**;
    - **data de início** e **data de término**. "Dia inteiro" já vem marcado; desmarcando, aparecem os horários;
-   - **motivo do desbloqueio**: campo de texto livre, onde o médico escreve o motivo com as próprias palavras.
+   - **motivo do bloqueio/desbloqueio**: campo de texto livre, onde o médico escreve o motivo com as próprias palavras.
 
    Erros aparecem na hora, em vermelho. A **data da solicitação** é preenchida automaticamente.
 3. Clica em **Enviar** e vê **"Resposta enviada com sucesso!"**, com um botão para enviar outra.

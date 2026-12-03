@@ -44,7 +44,7 @@ const SHEETS = Object.freeze({
 const FORM_SECTIONS = [
   { id: 'medico',  title: 'Profissional',          icon: 'stethoscope', description: 'Quem está solicitando.' },
   { id: 'periodo', title: 'Atendimento e dias',    icon: 'event_busy',  description: 'O que será desbloqueado e em quais dias.' },
-  { id: 'motivo',  title: 'Motivo do desbloqueio', icon: 'edit_note',   description: 'Não informe dados de pacientes nem detalhes de saúde.' }
+  { id: 'motivo',  title: 'Motivo do bloqueio/desbloqueio', icon: 'edit_note',   description: 'Não informe dados de pacientes nem detalhes de saúde.' }
 ];
 
 /**

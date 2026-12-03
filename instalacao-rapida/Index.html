@@ -1194,7 +1194,7 @@ body.is-embedded .app-footer { display: none; }
       U.$('#dash-charts').innerHTML =
         card('Respostas por mês', 'Últimos 12 meses, pela data da solicitação', columns(d.byMonth)) +
         card('Por especialidade', 'Especialidades com mais respostas', hbars(d.bySpecialty)) +
-        card('Motivos do desbloqueio', 'Motivos informados pelos médicos', hbars(d.byReason)) +
+        card('Motivos do bloqueio/desbloqueio', 'Motivos informados pelos médicos', hbars(d.byReason)) +
         card('Tipo de atendimento', 'Consulta, exame ou os dois', hbars(d.byType.map(function (x) { return { label: typeLabel(x.label), value: x.value }; })));
 
       var upcoming = d.upcoming.length
